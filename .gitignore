@@ -1,0 +1,15 @@
+# build output
+/target/
+node_modules/
+/ui/dist/
+# secrets and local state: never commit
+*.session
+*session*.json
+*cookies*
+.env
+.env.*
+/bench/results/raw/
+# editor
+.idea/
+.vscode/
+*.swp
