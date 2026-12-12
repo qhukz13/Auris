@@ -26,7 +26,7 @@ pub fn page(v: &Value) -> Page {
         header: header(v),
         ..Default::default()
     };
-    let mut w = Walker { page: &mut p };
+    let mut w = Walker { page: &mut p, loose: false };
     w.walk(v);
     if let Some(h) = p.header.clone() {
         inherit_from_header(&mut p, &h);
@@ -42,6 +42,9 @@ pub fn continuation(v: &Value) -> Page {
 
 struct Walker<'a> {
     page: &'a mut Page,
+    /// The last section is an empty header shelf or a run of loose items: bare items
+    /// that follow belong to it (search results now come as one item per section).
+    loose: bool,
 }
 
 impl Walker<'_> {
@@ -168,6 +171,26 @@ impl Walker<'_> {
                 self.page.automix = watch_target(&r["content"]["automixPlaylistVideoRenderer"]["navigationEndpoint"]);
                 true
             }
+            // Items outside any shelf.
+            "musicResponsiveListItemRenderer" | "musicTwoRowItemRenderer" => {
+                let it = if key == "musicTwoRowItemRenderer" { two_row_item(r) } else { list_item(r) };
+                if let Some(it) = it {
+                    match self.page.sections.last_mut() {
+                        Some(last) if self.loose => last.items.push(it),
+                        _ => {
+                            self.push(Section {
+                                title: None,
+                                layout: if key == "musicTwoRowItemRenderer" { Layout::Grid } else { Layout::List },
+                                items: vec![it],
+                                continuation: None,
+                                more: None,
+                            });
+                            self.loose = true;
+                        }
+                    }
+                }
+                true
+            }
             // Description shelf on playlist/album pages: fold into the header.
             "musicDescriptionShelfRenderer" => {
                 if let (Some(h), Some(d)) = (self.page.header.as_mut(), text(&r["description"])) {
@@ -180,6 +203,7 @@ impl Walker<'_> {
     }
 
     fn push(&mut self, s: Section) {
+        self.loose = s.items.is_empty() && s.continuation.is_none();
         self.page.sections.push(s);
     }
 }
@@ -244,10 +268,14 @@ fn list_item(r: &Value) -> Option<Item> {
     let browse = &r["navigationEndpoint"]["browseEndpoint"];
     let browse = if browse.is_null() { &title_nav["browseEndpoint"] } else { browse };
 
-    let kind = if video_id.is_some() {
-        video_kind(title_nav).or_else(|| video_kind(play_nav)).unwrap_or(ItemKind::Song)
-    } else {
-        page_kind(browse)?
+    // A row that links to an album/playlist/artist page is that page, even when its play
+    // button carries the first song's id (search results do this).
+    let page = page_kind(browse).filter(|k| matches!(k, ItemKind::Album | ItemKind::Playlist | ItemKind::Artist | ItemKind::Podcast));
+    let video_id = if page.is_some() { None } else { video_id };
+    let kind = match (page, &video_id) {
+        (Some(k), _) => k,
+        (None, Some(_)) => video_kind(title_nav).or_else(|| video_kind(play_nav)).unwrap_or(ItemKind::Song),
+        (None, None) => page_kind(browse)?,
     };
     let mut it = Item::new(kind, title);
     it.video_id = video_id;
@@ -256,12 +284,23 @@ fn list_item(r: &Value) -> Option<Item> {
     it.playlist_id = play_nav["watchPlaylistEndpoint"]["playlistId"]
         .as_str()
         .or_else(|| title_nav["watchEndpoint"]["playlistId"].as_str())
+        .or_else(|| if page.is_some() { play_nav["watchEndpoint"]["playlistId"].as_str() } else { None })
         .map(str::to_owned);
     it.set_video_id = r["playlistItemData"]["playlistSetVideoId"].as_str().map(str::to_owned);
     it.thumbnails = thumbnails(&r["thumbnail"]);
     it.explicit = has_explicit_badge(&r["badges"]);
     sub_runs.extend(fixed.iter().copied());
     apply_runs(&mut it, &sub_runs);
+    // Columns are separate cells (artist | album | plays): join them with separators,
+    // leaving out a column that is only the duration.
+    it.subtitle = cols
+        .iter()
+        .skip(1)
+        .filter_map(|c| text(c))
+        .map(|t| t.trim().to_owned())
+        .filter(|t| !t.is_empty() && parse_duration(t).is_none())
+        .collect::<Vec<_>>()
+        .join(" • ");
     // Playlist rows sometimes name the artist without linking it. Their artist column
     // is plain names ("A, B" or "A & B"); search rows use "Type • Artist • ..." instead,
     // so only take a column without " • " separators.
@@ -704,6 +743,48 @@ pub fn account(v: &Value, premium: bool) -> Option<Account> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn song(id: &str) -> Value {
+        serde_json::json!({ "musicResponsiveListItemRenderer": {
+            "flexColumns": [
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": id }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Artist" }] } } },
+                { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Album" }] } } }
+            ],
+            "playlistItemData": { "videoId": id }
+        }})
+    }
+
+    #[test]
+    fn album_row_with_play_button_is_album() {
+        let r = serde_json::json!({
+            "flexColumns": [{ "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": "Etazhi" }] } } }],
+            "navigationEndpoint": { "browseEndpoint": { "browseId": "MPREb_x", "browseEndpointContextSupportedConfigs":
+                { "browseEndpointContextMusicConfig": { "pageType": "MUSIC_PAGE_TYPE_ALBUM" } } } },
+            "overlay": { "musicItemThumbnailOverlayRenderer": { "content": { "musicPlayButtonRenderer": { "playNavigationEndpoint":
+                { "watchEndpoint": { "videoId": "v1", "playlistId": "OLAK5uy_x" } } } } } }
+        });
+        let it = list_item(&r).unwrap();
+        assert_eq!((it.kind, it.video_id.as_deref(), it.playlist_id.as_deref()), (ItemKind::Album, None, Some("OLAK5uy_x")));
+    }
+
+    #[test]
+    fn loose_items_join_header_shelf() {
+        let v = serde_json::json!({ "contents": { "sectionListRenderer": { "contents": [
+            { "musicShelfRenderer": { "title": { "runs": [{ "text": "Songs" }] }, "contents": [song("a")] } },
+            { "itemSectionRenderer": { "contents": [{ "musicShelfRenderer": { "title": { "runs": [{ "text": "More results" }] } } }] } },
+            { "itemSectionRenderer": { "contents": [song("b")] } },
+            { "itemSectionRenderer": { "contents": [song("c")] } },
+        ]}}});
+        let p = page(&v);
+        let got: Vec<(Option<&str>, Vec<&str>)> = p
+            .sections
+            .iter()
+            .map(|s| (s.title.as_deref(), s.items.iter().map(|i| i.title.as_str()).collect()))
+            .collect();
+        assert_eq!(got, vec![(Some("Songs"), vec!["a"]), (Some("More results"), vec!["b", "c"])]);
+        assert_eq!(p.sections[1].items[0].subtitle, "Artist • Album");
+    }
 
     #[test]
     fn durations() {

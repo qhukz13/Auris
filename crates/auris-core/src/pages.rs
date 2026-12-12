@@ -52,11 +52,27 @@ pub async fn library(api: &Api, section: LibrarySection) -> Result<Page> {
     if !api.is_signed_in() {
         return Err(crate::Error::SessionExpired);
     }
-    Ok(parse::page(&api.browse(section.browse_id(), None).await?))
+    let id = section.browse_id();
+    Ok(with_playlist_play(parse::page(&api.browse(id, None).await?), id))
 }
 
 pub async fn browse(api: &Api, browse_id: &str, params: Option<&str>) -> Result<Page> {
-    Ok(parse::page(&api.browse(browse_id, params).await?))
+    Ok(with_playlist_play(parse::page(&api.browse(browse_id, params).await?), browse_id))
+}
+
+/// Some playlist headers (Liked Music, auto playlists) have no play button; a playlist
+/// page's browse id is "VL" + its playlist id, so play that.
+fn with_playlist_play(mut page: Page, browse_id: &str) -> Page {
+    if let (Some(h), Some(pl)) = (page.header.as_mut(), browse_id.strip_prefix("VL"))
+        && h.play.is_none()
+    {
+        h.play = Some(crate::model::WatchTarget {
+            video_id: None,
+            playlist_id: Some(pl.to_owned()),
+            params: None,
+        });
+    }
+    page
 }
 
 pub async fn search(api: &Api, query: &str, params: Option<&str>) -> Result<Page> {

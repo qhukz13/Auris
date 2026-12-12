@@ -150,6 +150,7 @@ impl Harness {
             tick: Duration::from_millis(20),
             max_skip_streak: 3,
             save_every: Duration::from_millis(0),
+            report_plays: false,
         };
         let (h, _task) = player::spawn(api, resolver, FakeEngine { s: s.clone() }, rx, saved, save, config);
         Harness { h, s, ev, saved: store }

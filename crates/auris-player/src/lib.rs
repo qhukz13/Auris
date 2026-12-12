@@ -114,7 +114,7 @@ impl AudioEngine for GstEngine {
 
     fn seek(&mut self, secs: f64) {
         let pos = gst::ClockTime::from_nseconds((secs.max(0.0) * 1e9) as u64);
-        if self.playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, pos).is_err() {
+        if self.playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, pos).is_err() {
             // Not prerolled yet: apply after preroll.
             self.pending.lock().unwrap().seek = Some(secs);
         }
@@ -182,7 +182,7 @@ fn bus_loop(bus: gst::Bus, playbin: gst::Element, token: Arc<AtomicU64>, pending
                     drop(p);
                     let pos = gst::ClockTime::from_nseconds((s * 1e9) as u64);
                     // The seek prerolls again and yields another ASYNC_DONE.
-                    if playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, pos).is_ok() {
+                    if playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, pos).is_ok() {
                         continue;
                     }
                     p = pending.lock().unwrap();

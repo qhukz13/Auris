@@ -1,6 +1,6 @@
 //! Headless playback check: resolve and play a watch target through the real controller
 //! and GStreamer engine, printing state once a second. Signed out unless
-//! AURIS_DEV_SESSION=1 (uses the stored session).
+//! AURIS_DEV_SESSION=1 (uses the stored session). Plays are not reported to YouTube.
 //!
 //! cargo run -p auris-player --example headless -- <videoId> [seconds] [seek-to]
 use std::{sync::Arc, time::Duration};
@@ -30,7 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let resolver = Arc::new(Resolver::new(api.clone(), Solver::current_exe()?, &paths));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let engine = auris_player::GstEngine::new(tx)?;
-    let (h, task) = player::spawn(api, resolver, engine, rx, None, Box::new(|_| {}), player::Config::default());
+    let (h, task) = player::spawn(api, resolver, engine, rx, None, Box::new(|_| {}), player::Config { report_plays: false, ..Default::default() });
 
     let t0 = std::time::Instant::now();
     h.send(Command::PlayWatch(WatchTarget { video_id: Some(vid), playlist_id: None, params: None }));

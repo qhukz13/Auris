@@ -46,6 +46,10 @@ async fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&parse::page(&v)).unwrap())
             }
         }
+        ("account", _) => {
+            let a = auris_core::pages::account(&api).await?;
+            println!("name={:?} premium={} photo={}", a.name, a.premium, !a.photo.is_empty());
+        }
         ("resolve", vid) => {
             let r = Resolver::new(api, Solver::current_exe()?, &scratch);
             let t = Instant::now();

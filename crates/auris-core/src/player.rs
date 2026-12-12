@@ -203,6 +203,8 @@ pub struct Config {
     /// Max automatic skips in a row over unplayable tracks before stopping.
     pub max_skip_streak: u32,
     pub save_every: Duration,
+    /// Report plays to YouTube (history, recommendations). Off for automated runs.
+    pub report_plays: bool,
 }
 
 impl Default for Config {
@@ -211,6 +213,7 @@ impl Default for Config {
             tick: Duration::from_secs(1),
             max_skip_streak: 5,
             save_every: Duration::from_secs(15),
+            report_plays: true,
         }
     }
 }
@@ -563,7 +566,7 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
                         if let Some(d) = stream.duration_secs {
                             self.st.duration = Some(f64::from(d));
                         }
-                        self.tracker = stream.tracking.clone().map(|t| Tracker::new(t, start, self.api.epoch()));
+                        self.tracker = stream.tracking.clone().filter(|_| self.config.report_plays).map(|t| Tracker::new(t, start, self.api.epoch()));
                         self.engine.load(&stream.url, start, autoplay, generation);
                         self.loaded = true;
                         if !autoplay {
