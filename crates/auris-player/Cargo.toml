@@ -1,0 +1,12 @@
+[package]
+name = "auris-player"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Audio engine for Auris on GStreamer (playbin, audio only)"
+
+[dependencies]
+auris-core = { path = "../auris-core" }
+gstreamer = "0.25"
+tokio.workspace = true
+tracing.workspace = true

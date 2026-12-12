@@ -1,0 +1,17 @@
+{
+  "name": "auris-ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

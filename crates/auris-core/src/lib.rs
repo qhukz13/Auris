@@ -10,3 +10,4 @@ pub mod player;
 pub mod queue;
 pub mod resolver;
 pub mod solver;
+pub mod pages;

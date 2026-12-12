@@ -690,6 +690,17 @@ fn find_first<'a>(v: &'a Value, keys: &[&'static str]) -> Option<(&'static str, 
     go(v, keys, 0)
 }
 
+/// The account header of `account/account_menu`.
+pub fn account(v: &Value, premium: bool) -> Option<Account> {
+    let (_, h) = find_first(v, &["activeAccountHeaderRenderer"])?;
+    Some(Account {
+        name: text(&h["accountName"])?,
+        handle: text(&h["channelHandle"]),
+        photo: thumbnails(&h["accountPhoto"]),
+        premium,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -701,5 +712,14 @@ mod tests {
         assert_eq!(parse_duration("2013"), None);
         assert_eq!(parse_duration("3:4"), None);
         assert_eq!(parse_duration("1,2 εκ."), None);
+    }
+
+    #[test]
+    fn account_header() {
+        let v = serde_json::json!({"actions": [{"openPopupAction": {"popup": {"multiPageMenuRenderer": {"header": {"activeAccountHeaderRenderer": {
+            "accountName": {"runs": [{"text": "Jo"}]}, "channelHandle": {"runs": [{"text": "@jo"}]},
+            "accountPhoto": {"thumbnails": [{"url": "https://x/p.jpg", "width": 88, "height": 88}]}}}}}}}]});
+        let a = account(&v, true).unwrap();
+        assert_eq!((a.name.as_str(), a.handle.as_deref(), a.premium, a.photo.len()), ("Jo", Some("@jo"), true, 1));
     }
 }

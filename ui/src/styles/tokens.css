@@ -1,0 +1,28 @@
+/* Design tokens. The whole look is driven from here; components use only these. */
+:root {
+  color-scheme: dark;
+  --bg: #0f0f10;
+  --bg-elev: #18181a;
+  --bg-hover: #242427;
+  --bg-active: #2e2e32;
+  --fg: #f1f1f1;
+  --fg-muted: #a0a0a6;
+  --accent: #ff4e5b;
+  --accent-fg: #ffffff;
+  --border: #2a2a2e;
+  --danger: #ff6b6b;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-size: 14px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --gap: 12px;
+  --pad: 20px;
+
+  --sidebar-w: 220px;
+  --queue-w: 340px;
+  --playerbar-h: 76px;
+  --row-h: 56px;
+  --card-w: 168px;
+  --icon: 22px;
+}
