@@ -47,7 +47,7 @@ export function playerBar(): HTMLElement {
     h("div", { class: "pb-right" }, status, icon(I.volume, "icon muted"), vol, queueBtn),
   );
 
-  let lastTrack: string | undefined;
+  let lastTrack: string | null | undefined = null; // null: not rendered yet
   watch(["player", "session"], (s) => {
     const p = s.player;
     const t = p.track;
@@ -76,7 +76,7 @@ export function playerBar(): HTMLElement {
     dur.textContent = time(p.duration);
     if (document.activeElement !== vol) vol.value = String(p.volume);
     status.textContent =
-      p.status === "error" && p.error ? p.error.message :
+      p.status === "error" && p.error ? (p.error.kind === "sessionExpired" && s.session.status !== "signedIn" ? "Sign in to play music" : p.error.message) :
       p.status === "buffering" ? "Buffering…" :
       p.status === "loading" ? "Loading…" :
       p.stream ? `${p.stream.mime.split(";")[0].replace("audio/", "")} ${p.stream.bitrateKbps} kbps` : "";

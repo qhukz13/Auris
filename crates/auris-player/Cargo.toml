@@ -10,3 +10,6 @@ auris-core = { path = "../auris-core" }
 gstreamer = "0.25"
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

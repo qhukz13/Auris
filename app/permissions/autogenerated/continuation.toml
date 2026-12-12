@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-continuation"
+description = "Enables the continuation command without any pre-configured scope."
+commands.allow = ["continuation"]
+
+[[permission]]
+identifier = "deny-continuation"
+description = "Denies the continuation command without any pre-configured scope."
+commands.deny = ["continuation"]

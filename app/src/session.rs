@@ -186,7 +186,7 @@ pub fn open_login(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-async fn capture(app: AppHandle, w: tauri::Webview) {
+async fn capture(app: AppHandle, w: tauri::WebviewWindow) {
     let url: url::Url = "https://music.youtube.com/".parse().expect("static url");
     // Cookies set by the last redirect may land a moment after the page event.
     for _ in 0..10 {

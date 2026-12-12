@@ -786,7 +786,14 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
 }
 
 async fn fetch_watch(api: &Api, t: &WatchTarget) -> Result<(Vec<Track>, usize, Source), Error> {
-    let v = api.next(t.video_id.as_deref(), t.playlist_id.as_deref(), t.params.as_deref()).await?;
+    // A bare song starts its radio, as the website does; without a playlist `next` returns one item.
+    let radio = match (&t.video_id, &t.playlist_id) {
+        (Some(v), None) => Some(format!("RDAMVM{v}")),
+        _ => None,
+    };
+    let playlist = t.playlist_id.as_deref().or(radio.as_deref());
+    let params = t.params.as_deref().or(radio.as_ref().map(|_| "wAEB"));
+    let v = api.next(t.video_id.as_deref(), playlist, params).await?;
     let page = parse::page(&v);
     let section = page.sections.iter().find(|s| s.items.iter().any(|i| i.video_id.is_some()));
     let tracks: Vec<Track> = section.map(|s| s.items.iter().filter_map(Track::from_item).collect()).unwrap_or_default();
