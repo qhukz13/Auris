@@ -1,0 +1,22 @@
+[package]
+name = "auris-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "YouTube Music session, API, stream resolution and playback control (no GUI)"
+
+[dependencies]
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "gzip", "query"] }
+rquickjs = "0.15"
+url = "2"
+sha1 = "0.10"
+fastrand = "2"
+secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
