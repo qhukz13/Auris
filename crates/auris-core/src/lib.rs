@@ -6,3 +6,7 @@ pub mod store;
 
 pub use error::{Error, ErrorKind, Result};
 pub mod parse;
+pub mod player;
+pub mod queue;
+pub mod resolver;
+pub mod solver;

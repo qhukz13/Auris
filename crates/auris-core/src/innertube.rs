@@ -16,8 +16,6 @@ use crate::store::{Paths, load_json, save_json};
 pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 const CLIENT_NAME: &str = "WEB_REMIX";
 const CLIENT_NAME_ID: &str = "67";
-/// Used until the site config has been fetched once.
-const FALLBACK_CLIENT_VERSION: &str = "1.20261208.11.00";
 const CONFIG_TTL: Duration = Duration::from_secs(6 * 3600);
 const RETRIES: u32 = 2;
 

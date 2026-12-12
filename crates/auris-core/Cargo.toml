@@ -19,4 +19,5 @@ fastrand = "2"
 secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }
 
 [dev-dependencies]
+fastrand = "2"
 tokio = { workspace = true, features = ["test-util"] }
