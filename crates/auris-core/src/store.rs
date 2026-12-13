@@ -144,7 +144,13 @@ impl SessionStore {
             }
         }
         match std::fs::read_to_string(&self.file) {
-            Ok(h) => Ok(Session::from_cookie_header(h.trim()).map(|s| (s, Backend::File))),
+            Ok(h) => {
+                let s = Session::from_cookie_header(h.trim());
+                if s.is_none() {
+                    tracing::warn!("stored session file is unusable; starting signed out");
+                }
+                Ok(s.map(|s| (s, Backend::File)))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.into()),
         }
