@@ -1,3 +1,4 @@
+import { prefs } from "../preferences";
 import "../styles/lyrics.css";
 import { h } from "../dom";
 import { api } from "../ipc";
@@ -27,9 +28,10 @@ export function lyricsPanel(signal: AbortSignal) {
   const body = h("div", { class: "verse", tabIndex: 0, attrs: { "aria-label": "Song lyrics" } });
   const label = h("small", { text: "Lyrics" });
   const follow = button(
-    "Resume sync",
+    "Return to live line",
     () => {
       follow.hidden = true;
+      body.classList.remove("reading");
       center();
     },
     "link",
@@ -55,13 +57,52 @@ export function lyricsPanel(signal: AbortSignal) {
     h("div", { class: "between" }, label, follow, reset, local, file),
     body,
   );
-  function center() {
-    const row = body.children[active] as HTMLElement | undefined;
-    if (!row || !body.clientHeight) return;
-    body.scrollTo({
-      top: row.offsetTop + row.offsetHeight / 2 - body.clientHeight * 0.42,
-      behavior: getComputedStyle(body).getPropertyValue("--motion").trim() === "0ms" ? "auto" : "smooth",
-    });
+  element.classList.toggle("simple", !prefs.lyricsEffects);
+  element.classList.toggle("large", prefs.lyricsSize === "Large");
+  let frame = 0;
+  function cancel() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+  function center(animate = true) {
+    cancel();
+    if (!follow.hidden || !times.length || !body.clientHeight) return;
+    const row = body.children[Math.max(0, active)] as HTMLElement;
+    if (!row) return;
+    const from = body.scrollTop;
+    const delta = row.offsetTop + (row.offsetHeight - body.clientHeight) / 2 - from;
+    if (
+      !animate ||
+      !prefs.lyricsEffects ||
+      getComputedStyle(body).getPropertyValue("--motion").trim() === "0ms" ||
+      Math.abs(delta) > body.clientHeight * 2
+    ) {
+      body.scrollTop = from + delta;
+      return;
+    }
+    const start = performance.now();
+    const duration = Math.max(
+      100,
+      Math.min(320, ((times[active + 1] ?? Infinity) - state.player.position) * 750),
+    );
+    function move(now: number) {
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
+      body.scrollTop = from + delta * (1 - (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(move);
+      else frame = 0;
+    }
+    frame = requestAnimationFrame(move);
+  }
+  function mark(index: number, on: boolean) {
+    for (let i = Math.max(0, index - 2); i <= index + 2 && i < times.length; i++) {
+      const row = body.children[i] as HTMLElement;
+      if (on) row.dataset.distance = String(Math.abs(i - index));
+      else delete row.dataset.distance;
+      if (i === index) {
+        if (on) row.setAttribute("aria-current", "true");
+        else row.removeAttribute("aria-current");
+      }
+    }
   }
   function sync() {
     if (!times.length || signal.aborted || state.player.track?.videoId !== id) return;
@@ -73,37 +114,54 @@ export function lyricsPanel(signal: AbortSignal) {
       else hi = mid;
     }
     if (active === lo - 1) return;
-    body.children[active]?.classList.remove("current");
+    const initial = active < 0;
+    mark(active, false);
     active = lo - 1;
-    body.children[active]?.classList.add("current");
-    if (follow.hidden) {
-      if (active < 0) body.scrollTop = 0;
-      else center();
-    }
+    mark(active, true);
+    if (follow.hidden) center(!initial);
   }
   function pause() {
-    if (times.length) follow.hidden = false;
+    if (!times.length) return;
+    cancel();
+    follow.hidden = false;
+    body.classList.add("reading");
   }
   body.onwheel = pause;
   body.ontouchstart = pause;
-  body.onkeydown = pause;
+  body.onpointerdown = (e) => {
+    if (e.target === body) pause();
+  };
+
+  body.addEventListener("focusin", (e) => {
+    if ((e.target as Element).matches(".line:focus-visible")) pause();
+  });
+  body.onkeydown = (e) => {
+    if (["PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) pause();
+    if (e.key === "Escape" && !follow.hidden) {
+      e.preventDefault();
+      follow.click();
+    }
+  };
   const stop = watch(["player"], sync);
   const observer = new ResizeObserver(() => {
-    if (follow.hidden) center();
+    if (follow.hidden) center(false);
   });
   observer.observe(body);
   signal.addEventListener(
     "abort",
     () => {
+      cancel();
       stop();
       observer.disconnect();
     },
     { once: true },
   );
   function show(data: Lyrics) {
+    cancel();
     reset.hidden = data.source !== "Local LRC";
     active = -1;
     follow.hidden = true;
+    body.classList.remove("reading");
     body.scrollTop = 0;
     const timed = data.lines.every((l, i, a) => l.start !== null && (!i || l.start >= a[i - 1].start!));
     times = timed ? data.lines.map((l) => l.start!) : [];
@@ -116,7 +174,10 @@ export function lyricsPanel(signal: AbortSignal) {
               text || "♪",
               () => {
                 follow.hidden = true;
-                attempt(api.seek(start!));
+                body.classList.remove("reading");
+                attempt(api.seek(start!)).then(() => {
+                  if (!signal.aborted) center();
+                });
               },
               "line",
             )
@@ -124,6 +185,7 @@ export function lyricsPanel(signal: AbortSignal) {
       ),
     );
     if (data.source) body.append(h("small", { class: "credit", text: data.source }));
+    if (timed) mark(-1, true);
     sync();
   }
   file.onchange = async () => {
@@ -149,9 +211,11 @@ export function lyricsPanel(signal: AbortSignal) {
   };
   async function load() {
     const token = ++revision;
+    cancel();
     times = [];
     active = -1;
     follow.hidden = true;
+    body.classList.remove("reading");
     reset.hidden = true;
     element.hidden = !id;
     if (!id) return;

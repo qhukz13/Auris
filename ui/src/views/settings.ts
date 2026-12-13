@@ -295,7 +295,32 @@ export function settings(category = "general") {
       );
       break;
     case "appearance":
-      pane.append(themes());
+      pane.append(
+        h("h3", { text: "Now Playing" }),
+        line(
+          "Default view",
+          select(["Synced", "Lyrics focus", "Minimal"], prefs.lyricsLayout, "Default view", (v) => {
+            prefs.lyricsLayout = v;
+            save();
+          }),
+        ),
+        line(
+          "Lyrics size",
+          select(["Standard", "Large"], prefs.lyricsSize, "Lyrics size", (v) => {
+            prefs.lyricsSize = v;
+            save();
+          }),
+        ),
+        line(
+          "Enhanced lyrics effects",
+          check("Enhanced lyrics effects", prefs.lyricsEffects, (v) => {
+            prefs.lyricsEffects = v;
+            save();
+          }),
+        ),
+        h("small", { text: "Turn off for lower resource use. Untimed songs display plain lyrics." }),
+        themes(),
+      );
       break;
     case "layout":
       pane.append(toggle("Compact sidebar", "compact"), toggle("Show Now Playing", "queue"));

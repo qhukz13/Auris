@@ -92,12 +92,17 @@ export async function nowPlaying(signal: AbortSignal) {
   const cover = h("div", { class: "cover-column" });
   const lyrics = lyricsPanel(signal);
   const stage = h("div", { class: "stage" }, cover, lyrics.element);
-  const switcher = button("Minimal", () => {
-    const minimal = stage.classList.toggle("minimal");
-    switcher.textContent = minimal ? "Show lyrics" : "Minimal";
-    switcher.setAttribute("aria-pressed", String(minimal));
-    if (!minimal) lyrics.center();
-  });
+  const switcher = h("div", { class: "lyrics-modes" });
+  function layout(mode: string) {
+    stage.classList.toggle("minimal", mode === "Minimal");
+    stage.classList.toggle("lyric-focus", mode === "Lyrics focus");
+    for (const child of switcher.children)
+      child.setAttribute("aria-pressed", String(child.textContent === mode));
+    lyrics.center();
+  }
+  for (const name of ["Synced", "Lyrics focus", "Minimal"])
+    switcher.append(button(name, () => layout(name), "plain"));
+  layout(prefs.lyricsLayout);
   let key = "";
   const dispose = watch(["player", "session"], () => {
     const t = state.player.track;

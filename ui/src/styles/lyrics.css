@@ -5,7 +5,7 @@
 }
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
   align-items: center;
   gap: 6%;
   flex: 1;
@@ -71,9 +71,7 @@
   padding: 12px 12px 24px 0;
   user-select: text;
 }
-.verse.timed {
-  padding-block: 32vh;
-}
+
 .line {
   display: block;
   width: 100%;
@@ -87,15 +85,141 @@
     color calc(var(--motion) * 3),
     transform calc(var(--motion) * 3);
 }
-.timed .line {
+.lyrics-modes {
+  display: flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+.lyrics-modes button {
+  padding: 9px 12px;
   color: var(--muted);
+  border-radius: 7px;
+  font-size: 0.93rem;
 }
-.timed .line.current {
-  color: var(--action);
-  transform: translateX(6px);
-}
-.timed .line:hover {
+.lyrics-modes button[aria-pressed="true"] {
+  background: var(--raised);
   color: var(--fg);
+}
+.verse.timed {
+  padding-block: 0;
+  overflow-anchor: none;
+  scrollbar-width: none;
+}
+.verse.timed:before,
+.verse.timed:after {
+  content: "";
+  display: block;
+  height: 50%;
+}
+.timed .line {
+  position: relative;
+  opacity: 0.17;
+  padding: 0.48em 10px 0.48em 22px;
+  font-size: clamp(20px, 2.65cqi, 44px);
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+  transition:
+    opacity calc(var(--motion) * 2.6) ease,
+    filter calc(var(--motion) * 1.8) ease,
+    color calc(var(--motion) * 2.3) ease;
+}
+.timed .line[data-distance="2"] {
+  opacity: 0.34;
+  filter: blur(0.95px);
+}
+.timed .line[data-distance="1"] {
+  opacity: 0.57;
+  filter: blur(0.5px);
+}
+.timed .line[data-distance="0"] {
+  opacity: 1;
+  color: #fff;
+}
+.timed .line[data-distance="0"]:before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: calc(50% - 0.49em);
+  height: 0.98em;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--action);
+}
+.timed.reading .line,
+.timed .line:is(:hover, :focus-visible) {
+  opacity: 0.9;
+  filter: none;
+}
+.timed.reading .line[data-distance="0"],
+.timed .line:hover {
+  color: var(--action);
+  opacity: 1;
+}
+
+.lyrics.large .line {
+  font-size: clamp(23px, 3.2cqi, 52px);
+}
+.stage.lyric-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lyric-focus .cover-column {
+  width: 100%;
+  margin: 0;
+  flex: none;
+}
+.lyric-focus .track-info {
+  flex-direction: row;
+  justify-content: center;
+  text-align: left;
+}
+.lyric-focus .track-info > .plain,
+.lyric-focus .track-info > .between {
+  width: auto;
+  flex-direction: row;
+  gap: 16px;
+}
+.lyric-focus .track-info > .plain {
+  flex: none;
+}
+.lyric-focus .hero {
+  width: 48px;
+}
+.lyric-focus h2 {
+  font-size: 17px;
+}
+.lyric-focus .lyrics {
+  width: min(94%, 1060px);
+  flex: 1;
+}
+.lyric-focus .line {
+  text-align: center;
+  padding-inline: 12px;
+}
+.lyric-focus .timed .line {
+  font-size: clamp(23px, 3.55cqi, 54px);
+}
+.lyric-focus .large .timed .line {
+  font-size: clamp(26px, 4cqi, 60px);
+}
+.lyric-focus .timed .line[data-distance="0"] {
+  color: var(--action);
+}
+.lyric-focus .line:before {
+  display: none;
+}
+.simple .verse .line {
+  transition: none;
+  animation: none;
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .verse.timed .line {
+    transition: none;
+    filter: none;
+  }
 }
 .credit {
   display: block;
