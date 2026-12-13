@@ -51,10 +51,36 @@ export function lyricsPanel(signal: AbortSignal) {
     },
     "link",
   );
+  let original: Lyrics | undefined;
+  const approximate = button(
+    "Auto-scroll",
+    () => {
+      if (!original) return;
+      if (times.length) {
+        show(original);
+        return;
+      }
+      const duration = state.player.duration || state.player.track?.durationSecs;
+      if (!duration) return;
+      const rows = original.lines.filter((row) => row.text.trim());
+      if (!rows.length) return;
+      // A reading aid only. No timing data is written to the song or to disk.
+      show(
+        {
+          source: original.source,
+          lines: rows.map((row, i) => ({ ...row, start: (duration * i) / rows.length })),
+        },
+        true,
+      );
+    },
+    "link",
+  );
+  approximate.title = "Follow song progress approximately. The provider supplied no timestamps.";
+  approximate.hidden = true;
   const element = h(
     "section",
     { class: "lyrics" },
-    h("div", { class: "between" }, label, follow, reset, local, file),
+    h("div", { class: "between" }, label, follow, approximate, reset, local, file),
     body,
   );
   element.classList.toggle("simple", !prefs.lyricsEffects);
@@ -156,7 +182,7 @@ export function lyricsPanel(signal: AbortSignal) {
     },
     { once: true },
   );
-  function show(data: Lyrics) {
+  function show(data: Lyrics, estimated = false) {
     cancel();
     reset.hidden = data.source !== "Local LRC";
     active = -1;
@@ -165,7 +191,10 @@ export function lyricsPanel(signal: AbortSignal) {
     body.scrollTop = 0;
     const timed = data.lines.every((l, i, a) => l.start !== null && (!i || l.start >= a[i - 1].start!));
     times = timed ? data.lines.map((l) => l.start!) : [];
-    label.textContent = timed ? "Synced lyrics" : "Text only";
+    if (!estimated) original = timed ? undefined : data;
+    approximate.hidden = !original || !(state.player.duration || state.player.track?.durationSecs);
+    approximate.textContent = estimated ? "Text only" : "Auto-scroll";
+    label.textContent = estimated ? "Estimated" : timed ? "Synced lyrics" : "Text only";
     body.classList.toggle("timed", timed);
     body.replaceChildren(
       ...data.lines.map(({ text, start }) =>
@@ -210,6 +239,8 @@ export function lyricsPanel(signal: AbortSignal) {
     }
   };
   async function load() {
+    original = undefined;
+    approximate.hidden = true;
     const token = ++revision;
     cancel();
     times = [];

@@ -16,7 +16,7 @@ A detached Mini Player and several account and playback options require host sup
 
 Synced is the default view. Change it in **Settings → Appearance → Default view** or use the in-player selector for the current visit. Lyrics focus gives the text more room. Minimal hides the lyrics. Appearance also offers larger text and an enhanced effects switch. Turn effects off to remove blur and smooth scrolling.
 
-Click the player artwork to load YouTube Music lyrics for the current song. The title appears below the cover. Timed lines follow playback and support click-to-seek. Scroll to read ahead and choose **Return to live line** to follow playback again. Plain lyrics scroll manually.
+Click the player artwork to load YouTube Music lyrics for the current song. The title appears below the cover. Timed lines follow playback and support click-to-seek. Scroll to read ahead and choose **Return to live line** to follow playback again. If YouTube Music has no usable timing, Auris queries LRCLIB with the current title and first artist. It checks duration locally within two seconds. No session credentials go to LRCLIB. If neither source has timing, choose **Auto-scroll** for estimated progress through the text or **Open LRC** for precise cues. Estimated progress spaces lines evenly and can drift from vocals.
 
 **Open LRC** attaches a timed file (up to 128 KiB) to the current video in local WebView storage. This override persists across accounts on the same desktop profile. **Use original** removes it. No lyric files are uploaded.
 

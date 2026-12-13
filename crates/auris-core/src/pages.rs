@@ -120,3 +120,15 @@ pub async fn timed_lyrics(id: &str) -> Option<serde_json::Value> {
         }))
         .send().await.ok()?.error_for_status().ok()?.json().await.ok()
 }
+
+/// Only public track metadata goes to LRCLIB. Never use the session client here.
+pub async fn lrclib(title: &str, artist: &str) -> Option<serde_json::Value> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("Auris/0.1.0 (https://github.com/qhukz13/Auris)")
+        .build().ok()?;
+    client.get("https://lrclib.net/api/search")
+        .query(&[("track_name", title), ("artist_name", artist)])
+        .send().await.ok()?.error_for_status().ok()?.json().await.ok()
+}
