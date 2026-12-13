@@ -1,28 +1,57 @@
-/* Design tokens. The whole look is driven from here; components use only these. */
+@font-face {
+  font-family: Inter;
+  src: url(../fonts/Inter-Regular.ttf);
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../fonts/Inter-Medium.ttf);
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../fonts/Inter-SemiBold.ttf);
+  font-weight: 600;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
-  --bg: #0f0f10;
-  --bg-elev: #18181a;
-  --bg-hover: #242427;
-  --bg-active: #2e2e32;
-  --fg: #f1f1f1;
-  --fg-muted: #a0a0a6;
-  --accent: #ff4e5b;
-  --accent-fg: #ffffff;
-  --border: #2a2a2e;
-  --danger: #ff6b6b;
-
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-  --font-size: 14px;
+  --bg: #0f1211;
+  --sidebar: #111613;
+  --surface: #151b18;
+  --tile: #191f1c;
+  --raised: #202923;
+  --border: #262d29;
+  --fg: #f0eee8;
+  --muted: #a5aba5;
+  --primary: #098361;
+  --action: #39ba91;
+  --selected: #10392d;
+  --hover: #253029;
+  --pressed: #0b6048;
+  --disabled: #69716b;
+  --error: #f09a90;
+  --on: #fff;
+  --font: Inter, sans-serif;
+  --size: 14px;
   --radius: 8px;
-  --radius-lg: 12px;
-  --gap: 12px;
-  --pad: 20px;
-
-  --sidebar-w: 220px;
-  --queue-w: 340px;
-  --playerbar-h: 76px;
-  --row-h: 56px;
-  --card-w: 168px;
-  --icon: 22px;
+  --row: 51px;
+  --art: 156px;
+  --bar: 88px;
+  --top: 64px;
+  --motion: 100ms;
+  --left: 212px;
+  --right: 312px;
+}
+@media (max-height: 760px) {
+  :root {
+    --top: 52px;
+    --bar: 74px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms !important;
+  }
 }
