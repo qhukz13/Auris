@@ -168,3 +168,8 @@ export interface CmdError {
   kind: ErrorKind;
   message: string;
 }
+
+export interface Lyrics {
+  source: string | null;
+  lines: { start: number | null; text: string }[];
+}

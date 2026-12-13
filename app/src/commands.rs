@@ -45,6 +45,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         explore,
         library,
         browse,
+        crate::lyrics::lyrics,
         search,
         continuation,
         play,

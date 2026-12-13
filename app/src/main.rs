@@ -3,6 +3,7 @@
 //! emitted here (`player-state`, `queue`, `session`). See CODEX_HANDOFF.md.
 
 mod commands;
+mod lyrics;
 mod media;
 mod memory;
 mod session;

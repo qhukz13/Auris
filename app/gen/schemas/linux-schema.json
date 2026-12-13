@@ -171,6 +171,12 @@
           "markdownDescription": "Enables the library_toggle command without any pre-configured scope."
         },
         {
+          "description": "Enables the lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lyrics",
+          "markdownDescription": "Enables the lyrics command without any pre-configured scope."
+        },
+        {
           "description": "Enables the play command without any pre-configured scope.",
           "type": "string",
           "const": "allow-play",
@@ -331,6 +337,12 @@
           "type": "string",
           "const": "deny-library-toggle",
           "markdownDescription": "Denies the library_toggle command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lyrics command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lyrics",
+          "markdownDescription": "Denies the lyrics command without any pre-configured scope."
         },
         {
           "description": "Denies the play command without any pre-configured scope.",

@@ -32,6 +32,7 @@ export const api = {
   explore: () => invoke<Page>("explore"),
   library: (section: LibrarySection) => invoke<Page>("library", { section }),
   browse: (browseId: string, params?: string) => invoke<Page>("browse", { browseId, params }),
+  lyrics: (videoId: string) => invoke<import("./types").Lyrics | null>("lyrics", { videoId }),
   search: (query: string, params?: string) => invoke<Page>("search", { query, params }),
   continuation: (token: string, kind: ContinuationKind) => invoke<Page>("continuation", { token, kind }),
 
