@@ -68,6 +68,11 @@ pub async fn lyrics(st: tauri::State<'_, AppState>, video_id: String) -> Result<
     let next = st.api.next(Some(&video_id), None, None).await?;
     let Some(id) = endpoint(&next).map(str::to_owned) else { return Ok(None) };
     drop(next);
+    if let Some(response) = auris_core::pages::timed_lyrics(&id).await {
+        if let Some(lyrics) = parse(&response) {
+            return Ok(Some(lyrics));
+        }
+    }
     Ok(parse(&st.api.browse(&id, None).await?))
 }
 
@@ -89,5 +94,23 @@ mod tests {
         v["contents"]["elementRenderer"]["newElement"]["type"]["componentType"]["model"]["timedLyricsModel"]["lyricsData"] =
             json!({"timedLyricsData":[{"lyricLine":"a","cueRange":{"startTimeMilliseconds":"1250"}}]});
         assert_eq!(parse(&v).unwrap().lines[0].start, Some(1.25));
+    }
+
+    #[tokio::test]
+    #[ignore = "live YouTube Music catalog check"]
+    async fn live_cues() {
+        use auris_core::{innertube::Api, store::Paths};
+        let root = std::env::temp_dir().join(format!("auris-lyrics-test-{}", std::process::id()));
+        let paths = Paths::under(&root);
+        paths.ensure().unwrap();
+        let api = Api::new(&paths, None).unwrap();
+        let next = api.next(Some("4D7u5KF7SP8"), None, None).await.unwrap();
+        let id = endpoint(&next).unwrap();
+        let result = auris_core::pages::timed_lyrics(id).await.unwrap();
+        let lyrics = parse(&result).unwrap();
+        let times: Vec<_> = lyrics.lines.iter().filter_map(|line| line.start).collect();
+        println!("{} rows, {} cues", lyrics.lines.len(), times.len());
+        assert!(times.len() > 10 && times.len() == lyrics.lines.len());
+        assert!(times.windows(2).all(|w| w[0] <= w[1]));
     }
 }

@@ -94,3 +94,29 @@ pub async fn account(api: &Api) -> Result<Account> {
     let v = api.account_menu().await?;
     parse::account(&v, premium).ok_or_else(|| crate::Error::Protocol("account menu without account header".into()))
 }
+
+/// The web browse profile returns a description shelf even for songs with cues.
+/// Keep the lyrics-only profile isolated from authenticated playback requests.
+pub async fn timed_lyrics(id: &str) -> Option<serde_json::Value> {
+    use std::{sync::OnceLock, time::Duration};
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    if !id.starts_with("MPLY") {
+        return None;
+    }
+    if CLIENT.get().is_none() {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::none())
+            .pool_idle_timeout(Duration::from_secs(30))
+            .build().ok()?;
+        let _ = CLIENT.set(client);
+    }
+    let version = "8.30.54";
+    CLIENT.get()?.post("https://music.youtube.com/youtubei/v1/browse")
+        .header("User-Agent", format!("com.google.android.apps.youtube.music/{version} (Linux; U; Android 14) gzip"))
+        .json(&serde_json::json!({
+            "context": {"client": {"clientName":"ANDROID_MUSIC", "clientVersion":version, "androidSdkVersion":34}},
+            "browseId":id
+        }))
+        .send().await.ok()?.error_for_status().ok()?.json().await.ok()
+}

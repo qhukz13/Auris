@@ -165,7 +165,7 @@ export function lyricsPanel(signal: AbortSignal) {
     body.scrollTop = 0;
     const timed = data.lines.every((l, i, a) => l.start !== null && (!i || l.start >= a[i - 1].start!));
     times = timed ? data.lines.map((l) => l.start!) : [];
-    label.textContent = timed ? "Synced lyrics" : "Lyrics";
+    label.textContent = timed ? "Synced lyrics" : "Text only";
     body.classList.toggle("timed", timed);
     body.replaceChildren(
       ...data.lines.map(({ text, start }) =>
