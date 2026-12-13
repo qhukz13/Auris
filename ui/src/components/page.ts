@@ -7,7 +7,7 @@ import { attempt, showError } from "../toast";
 import { state } from "../store";
 import { prefs, refresh, save } from "../preferences";
 import type { ContinuationKind, Header, Item, Page, Section, WatchTarget } from "../types";
-import { addToPlaylistDialog } from "./dialogs";
+import { addToPlaylistDialog, pickTracks } from "./dialogs";
 import { button, options, tool, art, select, type Action } from "./controls";
 import { editShortcut, fromItem } from "./sidebar";
 import { trackActions } from "./queue";
@@ -64,6 +64,20 @@ function actions(it: Item, ctx: PageContext, el: HTMLElement): Action[] {
         }
       },
     ]);
+  if (signed && it.kind === "playlist" && it.playlistId && it.likeStatus) {
+    const status = it.likeStatus === "like" ? "indifferent" : "like";
+    list.push([
+      status === "like" ? "Like playlist" : "Remove playlist like",
+      async () => {
+        try {
+          await api.ratePlaylist(it.playlistId!, status);
+          it.likeStatus = status;
+        } catch (e) {
+          showError(e);
+        }
+      },
+    ]);
+  }
   const lib = it.library;
   if (signed && lib)
     list.push([
@@ -108,15 +122,18 @@ function activate(el: HTMLElement, run: () => void) {
     }
   };
 }
-export function card(it: Item) {
+export function card(it: Item, ctx: PageContext = base) {
   const el = h("div", { class: "card" + (it.kind === "artist" ? " round" : ""), title: it.title });
   activate(el, () => open(it));
-  const more = options(el, () => actions(it, base, el));
+  const more = options(el, () => actions(it, ctx, el));
   el.append(
     h(
       "div",
       { class: "card-art" },
       art(it.thumbnails, prefs.theme.art),
+      it.browseId &&
+        prefs.pinned.includes(it.browseId) &&
+        h("span", { class: "pin-badge", title: "Pinned" }, icon(I.pin)),
       more,
       (it.videoId || it.playlistId) &&
         tool(I.play, "Play", () =>
@@ -142,6 +159,7 @@ export function row(it: Item, ctx: PageContext = base, play = () => open(it), mo
     ctx.selected && id
       ? h("input", { type: "checkbox", title: "Select " + it.title, checked: ctx.selected.has(id) })
       : null;
+  if (choose?.checked) el.classList.add("selected");
   if (choose && id)
     choose.onchange = () => {
       if (choose.checked) ctx.selected!.add(id);
@@ -187,7 +205,7 @@ export function row(it: Item, ctx: PageContext = base, play = () => open(it), mo
 function header(hd: Header, page: Page, ctx: PageContext) {
   const items = page.sections.filter((s) => s.layout === "list").flatMap((s) => s.items),
     id = ctx.browseId;
-  const tracks = () => playable(items);
+  const tracks = () => playable(page.sections.filter((s) => s.layout === "list").flatMap((s) => s.items));
   const actions = h("div", { class: "flex wrap" });
   if (hd.play || items.some((i) => i.videoId))
     actions.append(
@@ -216,7 +234,13 @@ function header(hd: Header, page: Page, ctx: PageContext) {
         ),
       );
   }
-  if (hd.radio) actions.append(button("Radio", () => attempt(api.play(hd.radio!))));
+  if (hd.radio)
+    actions.append(
+      button("Radio", () => attempt(api.play(hd.radio!))),
+      tool(I.radio, "Pin radio shortcut", () =>
+        editShortcut({ label: hd.title + " radio", target: hd.radio, glyph: "Radio" }),
+      ),
+    );
   if (id)
     actions.append(
       tool(I.pin, "Add to shortcuts", () =>
@@ -225,6 +249,7 @@ function header(hd: Header, page: Page, ctx: PageContext) {
         ),
       ),
     );
+  if (ctx.editablePlaylistId) actions.append(button("Add tracks", () => pickTracks(ctx.editablePlaylistId!)));
   if (ctx.editablePlaylistId)
     actions.append(
       button("Delete playlist", async () => {
@@ -276,7 +301,8 @@ export function filters(p: Page, ctx: PageContext) {
 const observer = new IntersectionObserver(
   (entries) => {
     for (const e of entries)
-      if (e.isIntersecting && e.target.isConnected) (e.target as HTMLButtonElement).click();
+      if (e.isIntersecting && e.target.isConnected && !e.target.closest(".filtering"))
+        (e.target as HTMLButtonElement).click();
   },
   { rootMargin: "160px" },
 );
@@ -319,7 +345,7 @@ export function renderPage(page: Page, ctx: PageContext) {
     body = h("div");
   const listMode = !!ctx.local;
   if (page.header) root.append(header(page.header, page, ctx));
-  if (page.filters?.length) root.append(filters(page, ctx));
+  if (page.filters?.length && ctx.onFilter) root.append(filters(page, ctx));
   let sort = "Original order",
     offset = 0;
   const input = h("input", { type: "search", class: "input grow", placeholder: "Find in loaded items" });
@@ -347,21 +373,53 @@ export function renderPage(page: Page, ctx: PageContext) {
         );
         if (tracks.length) attempt(api.enqueue(tracks, false), "Added to queue");
       });
-      batch.hidden = true;
+      const selectVisible = button("Select visible", () => {
+        if (!ctx.selected) return;
+        body.querySelectorAll<HTMLElement>(".row[data-video]").forEach((el) => {
+          if (el.dataset.video) ctx.selected!.add(el.dataset.video);
+        });
+        draw();
+        updateSelection();
+      });
+      const unlike = button("Remove likes", async () => {
+        const ids = [...(ctx.selected || [])];
+        if (!ids.length || !confirm("Remove " + ids.length + " likes?")) return;
+        unlike.disabled = true;
+        try {
+          for (const videoId of ids) await api.rateSong(videoId, "indifferent");
+        } catch (e) {
+          showError(e);
+        } finally {
+          refresh();
+        }
+      });
+      function updateSelection() {
+        const n = ctx.selected?.size || 0;
+        batch.textContent = "Queue selected (" + n + ")";
+        batch.disabled = unlike.disabled = !n;
+        batch.hidden = unlike.hidden = selectVisible.hidden = !ctx.selected;
+      }
+      updateSelection();
       const toggle = button("Select", () => {
         ctx.selected = ctx.selected ? undefined : new Set();
         toggle.textContent = ctx.selected ? "Done" : "Select";
-        batch.hidden = !ctx.selected;
+        updateSelection();
         draw();
       });
-      body.addEventListener("selection", () => {
-        batch.textContent = "Queue selected (" + ctx.selected?.size + ")";
-      });
-      tools.append(toggle, batch);
+      body.addEventListener("selection", updateSelection);
+      toggle.classList.add("select-mode");
+      selectVisible.classList.add("select-visible");
+      tools.append(toggle, selectVisible, batch, unlike);
     }
+    let frame = 0;
     input.oninput = () => {
       offset = 0;
-      draw();
+      root.classList.toggle("filtering", !!input.value.trim());
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (root.isConnected) draw();
+        });
     };
   }
   root.append(body);
@@ -392,7 +450,8 @@ export function renderPage(page: Page, ctx: PageContext) {
       count += items.length;
       if (!items.length || start >= items.length || end <= 0) continue;
       const mode = prefs.views[ctx.local || ""] || s.layout;
-      const tracks = mode === "list" ? playable(items) : [];
+      // Do not clone large track arrays on every filter or sort.
+      let tracks: ReturnType<typeof playable> | undefined;
       const visible = items.slice(start, end);
       const head = h(
         "div",
@@ -420,6 +479,7 @@ export function renderPage(page: Page, ctx: PageContext) {
                   const playlistId = it.playlistId ?? ctx.play?.playlistId;
                   if (playlistId || ctx.continuationKind === "search")
                     return attempt(api.play({ videoId: it.videoId, playlistId }));
+                  tracks ??= playable(items);
                   attempt(
                     api.playTracks(
                       tracks,
@@ -430,7 +490,7 @@ export function renderPage(page: Page, ctx: PageContext) {
                     ),
                   );
                 })
-              : card(it),
+              : card(it, ctx),
           ),
         ),
       );

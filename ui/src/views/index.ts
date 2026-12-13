@@ -2,7 +2,7 @@ import { api } from "../ipc";
 import { h, icon } from "../dom";
 import { I } from "../icons";
 import { browsePath, go, searchPath, type Route } from "../router";
-import { card, filters, renderPage, row } from "../components/page";
+import { card, filters, renderPage, row, stopLoading } from "../components/page";
 import { button, tool, art } from "../components/controls";
 import { nowPlaying, queueView } from "../components/queue";
 import { shortcuts } from "../components/sidebar";
@@ -106,7 +106,39 @@ function search(r: Route) {
     placeholder: "Search songs, artists, albums and playlists",
   });
   const results = h("div");
+  const matches = h("div", { class: "suggestions" });
+  field.oninput = () => {
+    const term = field.value.trim().toLocaleLowerCase();
+    matches.replaceChildren(
+      ...prefs.recent
+        .filter((name) => term && name.toLocaleLowerCase().includes(term))
+        .slice(0, 5)
+        .map((name) => button(name, () => go(searchPath(name)), "dialog-item")),
+    );
+  };
+  field.onkeydown = (e) => {
+    if (e.key === "ArrowDown" && matches.firstChild) {
+      e.preventDefault();
+      matches.querySelector("button")?.focus();
+    }
+    if (e.key === "Escape") matches.replaceChildren();
+  };
+  matches.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      matches.replaceChildren();
+      field.focus();
+    }
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const el = e.target as HTMLElement;
+      (
+        ((e.key === "ArrowUp" ? el.previousElementSibling : el.nextElementSibling) as HTMLElement | null) ||
+        field
+      ).focus();
+    }
+  };
   const submit = () => {
+    matches.replaceChildren();
     const next = field.value.trim();
     if (next === q && !r.query.has("p")) load();
     else go(next ? searchPath(next) : "/search");
@@ -127,9 +159,13 @@ function search(r: Route) {
       field,
       h("button", { class: "btn primary", text: "Search" }),
     ),
+    matches,
     results,
   );
+  let revision = 0;
   async function load() {
+    const request = ++revision;
+    stopLoading();
     if (!q) {
       results.replaceChildren(recent());
       return;
@@ -139,6 +175,7 @@ function search(r: Route) {
     results.replaceChildren(h("div", { class: "loading", text: "Searching…" }));
     try {
       const p = await api.search(q, r.query.get("p") || undefined);
+      if (request !== revision || !el.isConnected) return;
       results.replaceChildren(
         renderPage(p, {
           continuationKind: "search",
@@ -146,14 +183,14 @@ function search(r: Route) {
         }),
       );
     } catch (e) {
-      results.replaceChildren(errorView(e, load));
+      if (request === revision) results.replaceChildren(errorView(e, load));
     }
   }
   load();
   return el;
 }
 const items = (p: Page) => p.sections.flatMap((s) => s.items);
-async function home(r: Route) {
+async function home(r: Route, signal: AbortSignal) {
   const root = h("div", { class: "home" }),
     filter = h("div");
   const order = prefs.order.filter((i) => !prefs.hidden.includes(i) && (personal() || i === 3));
@@ -174,7 +211,7 @@ async function home(r: Route) {
       root,
       button("Customize Home", () => go("/settings/layout")),
     );
-  const feed = order.includes(3) ? api.home(r.query.get("p") || undefined) : null;
+
   const sources: LibrarySection[] = ["playlists", "history", "liked"];
   const slots = order.map((i) => {
     const body = h("div", { class: "loading", text: "Loading…" });
@@ -190,53 +227,94 @@ async function home(r: Route) {
       i === 3 && filter,
       body,
     );
-    async function load(retry = false): Promise<void> {
+    async function load(): Promise<boolean> {
       try {
         let list: Item[];
         if (i === 3) {
-          const page = await (retry ? api.home(r.query.get("p") || undefined) : feed!);
-          if (r.query.has("p"))
+          const page = await api.home(r.query.get("p") || undefined);
+          if (page.filters?.length) {
+            const chips = filters(page, {
+              continuationKind: "browse",
+              onFilter: (params) => go("/home" + (params ? "?p=" + encodeURIComponent(params) : "")),
+            });
             filter.replaceChildren(
-              filters(page, {
-                continuationKind: "browse",
-                onFilter: (params) => go("/home" + (params ? "?p=" + encodeURIComponent(params) : "")),
-              }),
+              h(
+                "details",
+                { open: r.query.has("p") },
+                h("summary", { text: "Filter", class: "link" }),
+                chips,
+              ),
             );
+          }
           const first =
             page.sections.find((s) => s.items.some((it) => it.videoId)) ||
             page.sections.find((s) => s.items.length);
           list = first?.items || [];
         } else {
           list = items(await api.library(sources[i])).filter((it) =>
-            i === 0 ? it.kind === "playlist" && it.browseId !== "VLLM" : !!it.videoId,
+            i === 0 ? it.kind === "playlist" && !["VLLM", "VLSE"].includes(it.browseId || "") : !!it.videoId,
           );
+        }
+        if (signal.aborted) return false;
+        if (i === 0) {
+          // Library mixes user and system lists. Preserve provider order within each group.
+          const rank = (it: Item) =>
+            prefs.pinned.includes(it.browseId || "") ? 0 : it.thumbnails?.length ? 1 : 2;
+          list.sort((a, b) => rank(a) - rank(b));
         }
         const mode = prefs.modes[i] === "Auto" ? ["Grid", "Compact", "List", "List"][i] : prefs.modes[i];
         const max = prefs.limits[i] || 8;
         body.className =
           "items " + (mode === "Grid" ? "items-grid" : mode === "Compact" ? "replays" : "items-list");
-        if (!prefs.limits[i]) body.classList.add("auto");
-        body.replaceChildren(
-          ...list
-            .slice(0, max)
-            .map((it) =>
-              mode === "Grid"
-                ? card(it)
-                : row(it, undefined, undefined, mode === "Compact" ? "replay" : "lite"),
-            ),
-        );
-        if (!body.childElementCount) body.append(h("small", { text: "Nothing here yet." }));
+        const renderItem = (it: Item) =>
+          mode === "Grid" ? card(it) : row(it, undefined, undefined, mode === "Compact" ? "replay" : "lite");
+        const visible = list.slice(0, max);
+        body.replaceChildren();
+        if (!visible.length) body.append(h("small", { text: "Nothing here yet." }));
+        else if (!prefs.limits[i] && mode === "Grid") {
+          // Avoid decoding clipped covers or creating invisible keyboard stops.
+          const resize = (width: number) => {
+            const large = width >= 1024;
+            const gap = large ? 24 : 18;
+            const cols = Math.max(
+              1,
+              Math.min(
+                visible.length,
+                Math.round((width + gap) / (prefs.theme.art * (large ? 1.15 : 1) + gap)),
+              ),
+            );
+            if (cols === body.childElementCount) return;
+            body.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
+            while (body.childElementCount > cols) body.lastElementChild!.remove();
+            while (body.childElementCount < cols) body.append(renderItem(visible[body.childElementCount]));
+          };
+          const width = document.querySelector("main")!.clientWidth;
+          resize(width - (width >= 1120 ? 96 : width > 760 ? 64 : 40));
+          const observer = new ResizeObserver(([entry]) => {
+            if (body.isConnected) resize(entry.contentRect.width);
+          });
+          observer.observe(body);
+          signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+        } else {
+          if (!prefs.limits[i]) body.classList.add("auto");
+          body.append(...visible.map(renderItem));
+        }
+        return true;
       } catch (e) {
         body.className = "";
-        body.replaceChildren(errorView(e, () => load(true)));
-        throw e;
+        body.replaceChildren(errorView(e, load));
+        return false;
       }
     }
-    return { s, done: load() };
+    return { s, load };
   });
   root.append(...slots.map((x) => x.s));
-  // The first successful data-backed section makes the window usable. Others fill independently.
-  await Promise.any(slots.map((x) => x.done)).catch(() => {});
+  // Prioritize the first personal section over competing requests on a fresh session.
+  // Show its actual content first and independently fill the remaining sections.
+  const first = await slots[0].load();
+  if (signal.aborted) return root;
+  const remaining = slots.slice(1).map((slot) => slot.load());
+  if (!first) await Promise.all(remaining);
   return root;
 }
 function createPlaylist() {
@@ -302,6 +380,9 @@ async function library(section?: string) {
   }
   const p = await api.library(key);
   const tracks = ["liked", "history", "songs"].includes(key);
+  if (key === "liked") {
+    p.header = { title: "Liked Songs", play: p.header?.play };
+  }
   if (tracks) p.sections.forEach((s) => (s.layout = "list"));
   p.header ??= { title: libraries[key] };
   return h(
@@ -312,10 +393,10 @@ async function library(section?: string) {
     renderPage(p, { local: key, play: p.header.play, continuationKind: "browse" }),
   );
 }
-export async function buildView(r: Route): Promise<HTMLElement> {
+export async function buildView(r: Route, signal: AbortSignal): Promise<HTMLElement> {
   switch (r.name) {
     case "home":
-      return home(r);
+      return home(r, signal);
     case "explore":
       return renderPage(await api.explore(), { continuationKind: "browse" });
     case "library":

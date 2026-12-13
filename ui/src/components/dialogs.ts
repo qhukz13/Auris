@@ -1,6 +1,8 @@
 import { api } from "../ipc";
 import { h } from "../dom";
 import { attempt, showError, toast } from "../toast";
+import { refresh } from "../preferences";
+import { button } from "./controls";
 import type { Item } from "../types";
 
 export function modal(title: string, body: HTMLElement): { el: HTMLDialogElement; close: () => void } {
@@ -79,4 +81,57 @@ export async function addToPlaylistDialog(videoIds: string[]) {
     showError(e);
     close();
   }
+}
+
+// Query only on submit. A late response cannot replace newer choices.
+export function pickTracks(playlistId: string) {
+  const input = h("input", {
+    class: "input grow",
+    type: "search",
+    placeholder: "Search songs",
+    required: true,
+  });
+  const result = h("div", { class: "dialog-list" });
+  const form = h("form", { class: "flex" }, input, h("button", { class: "btn primary", text: "Search" }));
+  const { el, close } = modal("Add tracks", h("div", null, form, result));
+  let revision = 0;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const query = input.value.trim();
+    if (!query) return;
+    const request = ++revision;
+    result.textContent = "Searching…";
+    try {
+      const page = await api.search(query);
+      if (request !== revision || !el.open) return;
+      const tracks = page.sections
+        .flatMap((s) => s.items)
+        .filter((it) => it.videoId)
+        .slice(0, 30);
+      result.replaceChildren(
+        ...tracks.map((it) =>
+          button(
+            it.title + " · " + it.subtitle,
+            async () => {
+              if (form.inert) return;
+              form.inert = result.inert = true;
+              try {
+                await api.playlistAdd(playlistId, [it.videoId!]);
+                close();
+                toast("Track added");
+                refresh();
+              } catch (e) {
+                form.inert = result.inert = false;
+                showError(e);
+              }
+            },
+            "dialog-item",
+          ),
+        ),
+      );
+      if (!tracks.length) result.textContent = "No playable matches.";
+    } catch {
+      if (request === revision) result.textContent = "Search failed. Try again.";
+    }
+  };
 }

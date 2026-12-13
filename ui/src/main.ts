@@ -6,6 +6,7 @@ import { h } from "./dom";
 import { I } from "./icons";
 import { current, go, searchPath } from "./router";
 import { state, set } from "./store";
+import { stopLoading } from "./components/page";
 import { buildView, errorView } from "./views";
 import { sidebar } from "./components/sidebar";
 import { playerBar } from "./components/playerbar";
@@ -16,15 +17,18 @@ import { attempt, showError } from "./toast";
 import { prefs, applyTheme, save } from "./preferences";
 
 const content = h("main", { class: "content" });
-let revision = 0,
-  reported = false;
+let active: AbortController | undefined;
+let reported = false;
 async function render() {
-  const id = ++revision,
+  stopLoading();
+  active?.abort();
+  active = new AbortController();
+  const { signal } = active,
     r = current();
   content.replaceChildren(h("div", { class: "loading", text: "Loading…", attrs: { "aria-busy": "true" } }));
   try {
-    const view = await buildView(r);
-    if (id !== revision) return;
+    const view = await buildView(r, signal);
+    if (signal.aborted) return;
     content.replaceChildren(view);
     content.scrollTop = 0;
     if (r.name === "search") view.querySelector<HTMLInputElement>("input")?.focus();
@@ -33,7 +37,7 @@ async function render() {
       requestAnimationFrame(() => api.uiReady().catch(showError));
     }
   } catch (e) {
-    if (id === revision) content.replaceChildren(errorView(e, render));
+    if (!signal.aborted) content.replaceChildren(errorView(e, render));
   }
 }
 function dimensions() {
@@ -109,8 +113,12 @@ function quick() {
     ])
       if (match(label)) add(label, () => go("/" + path));
     for (const name of prefs.recent) if (match(name)) add(name, () => go(searchPath(name)));
-    state.queue.tracks.slice(0, 100).forEach((t, i) => {
-      if (rows.length < 18 && match(t.title)) add("Queue · " + t.title, () => attempt(api.queueJump(i)));
+    const queue = state.queue;
+    queue.tracks.slice(0, 100).forEach((t, i) => {
+      if (rows.length < 18 && match(t.title))
+        add("Queue · " + t.title, () => {
+          if (queue.version === state.queue.version) attempt(api.queueJump(i));
+        });
     });
     results.replaceChildren(...rows);
   }
@@ -155,8 +163,24 @@ function keys(e: KeyboardEvent) {
     history.go(e.key === "ArrowLeft" ? -1 : 1);
     return;
   }
+  const selectVisible = content.querySelector<HTMLButtonElement>(".select-visible:not([hidden])");
+  if (selectVisible && !typing) {
+    if (e.ctrlKey && e.key === "a") {
+      e.preventDefault();
+      selectVisible.click();
+      return;
+    }
+    if (e.key === "Escape") {
+      content.querySelector<HTMLButtonElement>(".select-mode")?.click();
+      return;
+    }
+  }
   if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === "Escape" && state.queueOpen) {
+  if (e.key === "Escape" && current().name === "now") {
+    history.back();
+    return;
+  }
+  if (e.key === "Escape" && document.documentElement.classList.contains("with-queue")) {
     togglePanel();
     return;
   }

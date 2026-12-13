@@ -4,9 +4,12 @@ import type { CmdError } from "./types";
 let host: HTMLElement | null = null;
 
 export function toast(message: string, kind: "info" | "error" = "info") {
-  host ??= document.body.appendChild(h("div", { class: "toasts", attrs: { role: "status", "aria-live": "polite" } }));
+  host ??= document.body.appendChild(
+    h("div", { class: "toasts", attrs: { role: "status", "aria-live": "polite" } }),
+  );
   const t = h("div", { class: `toast toast-${kind}`, text: message });
-  host.appendChild(t);
+  const dialog = document.querySelector("dialog[open]");
+  (dialog && kind === "error" ? dialog : host).appendChild(t);
   setTimeout(() => t.remove(), kind === "error" ? 6000 : 3000);
 }
 
@@ -14,10 +17,13 @@ export function toast(message: string, kind: "info" | "error" = "info") {
 export function showError(e: unknown) {
   const err = e as Partial<CmdError>;
   const msg =
-    err?.kind === "sessionExpired" ? "Please sign in to YouTube Music." :
-    err?.kind === "network" ? "Network problem — check your connection." :
-    err?.kind === "premiumRequired" ? "Playback needs a YouTube Music Premium account." :
-    err?.message ?? String(e);
+    err?.kind === "sessionExpired"
+      ? "Please sign in to YouTube Music."
+      : err?.kind === "network"
+        ? "Network problem — check your connection."
+        : err?.kind === "premiumRequired"
+          ? "Playback needs a YouTube Music Premium account."
+          : (err?.message ?? String(e));
   toast(msg, "error");
 }
 

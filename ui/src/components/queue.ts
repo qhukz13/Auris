@@ -7,6 +7,7 @@ import { state, watch, set } from "../store";
 import { attempt } from "../toast";
 import { prefs, save } from "../preferences";
 import { art, button, options, pair, reorder, tool, type Action } from "./controls";
+import { editShortcut } from "./sidebar";
 import { addToPlaylistDialog } from "./dialogs";
 import type { Track } from "../types";
 
@@ -14,7 +15,12 @@ export function togglePanel() {
   if (current().name === "queue") {
     prefs.queue = true;
     save();
+    set("queueOpen", true);
     history.back();
+    return;
+  }
+  if (["settings", "account", "shortcuts"].includes(current().name)) {
+    go("/queue");
     return;
   }
   prefs.queue = !prefs.queue;
@@ -27,6 +33,10 @@ export function trackActions(t: Track): Action[] {
     ["Add to queue", () => attempt(api.enqueue([t], false), "Added to queue")],
     ["Start song radio", () => attempt(api.play({ videoId: t.videoId }))],
   ];
+  list.push([
+    "Pin song radio",
+    () => editShortcut({ label: t.title + " radio", target: { videoId: t.videoId }, glyph: "Radio" }),
+  ]);
   if (state.session.status === "signedIn")
     list.push(["Add to playlist", () => addToPlaylistDialog([t.videoId])]);
   for (const a of t.artists || []) if (a.id) list.push(["View " + a.name, () => go(browsePath(a.id!))]);
@@ -62,7 +72,7 @@ function trackInfo(t: Track, large: boolean) {
       h(
         "div",
         null,
-        h("h2", { text: t.title }),
+        h("h2", { text: t.title, title: t.title }),
         h(
           "div",
           { class: "muted" },
@@ -151,11 +161,19 @@ function entries(full: boolean, offset = 0) {
       const items: Action[] = [];
       if (i > first) items.push(["Play next", () => move(i, first)], ["Move up", () => move(i, i - 1)]);
       if (i + 1 < q.tracks.length) items.push(["Move down", () => move(i, i + 1)]);
-      items.push(["Remove from queue", () => attempt(api.queueRemove(i))], ...trackActions(t).slice(2));
+      items.push(
+        [
+          "Remove from queue",
+          () => {
+            if (q.version === state.queue.version) attempt(api.queueRemove(i));
+          },
+        ],
+        ...trackActions(t).slice(2),
+      );
       return items;
     });
     row.append(more);
-    reorder(row, "queue", i, move);
+    reorder(row, "queue-" + q.version, i, move);
     list.append(row);
   });
   if (first + offset + height < q.tracks.length)
@@ -184,19 +202,22 @@ export function queuePanel() {
   const info = h("div");
   const list = h("div");
   panel.append(info, list);
+  let route = current().name;
   let version = -1,
     track = "",
     mode = "";
   function update() {
-    const route = current().name,
-      full = route === "queue",
+    const full = route === "queue",
       now = route === "now";
     const open = state.queueOpen && !full && !["settings", "shortcuts", "account"].includes(route);
+    const layout = full ? "full" : !open ? "hidden" : now ? "now" : "sidebar";
+    const t = state.player.track;
+    const key = [t?.videoId, t?.likeStatus, state.session.status, layout].join(":");
+    if (track === key && mode === layout && version === state.queue.version) return;
     panel.hidden = !open;
     document.documentElement.classList.toggle("with-queue", open);
-    const t = state.player.track,
-      key = [t?.videoId, t?.likeStatus, state.session.status, route].join(":");
-    if (key !== track || mode !== route) {
+
+    if (key !== track || mode !== layout) {
       track = key;
       info.replaceChildren(
         h(
@@ -213,18 +234,22 @@ export function queuePanel() {
       if (now)
         document.querySelector(".stage")?.replaceChildren(t ? trackInfo(t, true) : "Nothing playing yet.");
     }
-    if (version !== state.queue.version || mode !== route) {
+    if (version !== state.queue.version || mode !== layout) {
       version = state.queue.version;
       if (open) list.replaceChildren(entries(false));
+      else list.replaceChildren();
       if (full) document.querySelector(".queue-page .queue-items")?.replaceWith(entries(true));
     }
-    mode = route;
+    mode = layout;
   }
   watch(["queue", "player", "session"], update);
   watch(["queueOpen"], () => {
     mode = "";
     update();
   });
-  window.addEventListener("hashchange", update);
+  window.addEventListener("hashchange", () => {
+    route = current().name;
+    update();
+  });
   return panel;
 }

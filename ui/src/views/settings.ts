@@ -13,7 +13,7 @@ import {
   save,
   sections,
 } from "../preferences";
-import { button, tool, reorder, select } from "../components/controls";
+import { art, button, tool, reorder, select } from "../components/controls";
 import { toast } from "../toast";
 
 const categories = {
@@ -65,7 +65,8 @@ function changeTheme(json: string) {
       !/^#[0-9a-f]{6}$/i.test(v)
     )
       throw Error();
-  prefs.theme = t;
+  const { preset, colors, font, size, radius, row, art, motion } = t;
+  prefs.theme = { preset, colors, font, size, radius, row, art, motion };
   apply();
 }
 function themes() {
@@ -159,8 +160,9 @@ function themes() {
         "div",
         { class: "sheet stack preview" },
         h("h2", { text: "Live preview" }),
+        state.player.track && art(state.player.track.thumbnails, 192),
         h("span", { class: "btn primary", text: "Primary action" }),
-        h("div", { class: "row replay", text: "Listen Again" }),
+        h("div", { class: "row replay cut", text: state.player.track?.title || "Listen Again" }),
         h("small", { text: "Artist and album" }),
         button("Reset theme", reset),
       ),

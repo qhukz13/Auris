@@ -16,22 +16,22 @@ export function playerBar(): HTMLElement {
   const like = h("button", { class: "icon-btn", title: "Like" }, icon(I.like));
   const prev = h(
     "button",
-    { class: "icon-btn", title: "Previous", onclick: () => api.player("previous") },
+    { class: "icon-btn", title: "Previous", onclick: () => attempt(api.player("previous")) },
     icon(I.prev),
   );
   const play = h(
     "button",
-    { class: "icon-btn play", title: "Play/Pause", onclick: () => api.player("toggle") },
+    { class: "icon-btn play", title: "Play/Pause", onclick: () => attempt(api.player("toggle")) },
     icon(I.play),
   );
   const next = h(
     "button",
-    { class: "icon-btn", title: "Next", onclick: () => api.player("next") },
+    { class: "icon-btn", title: "Next", onclick: () => attempt(api.player("next")) },
     icon(I.next),
   );
   const shuffle = h(
     "button",
-    { class: "icon-btn", title: "Shuffle upcoming", onclick: () => api.player("shuffle") },
+    { class: "icon-btn", title: "Shuffle upcoming", onclick: () => attempt(api.player("shuffle")) },
     icon(I.shuffle),
   );
   const repeat = h("button", { class: "icon-btn", title: "Repeat" }, icon(I.repeat));
@@ -64,7 +64,7 @@ export function playerBar(): HTMLElement {
   });
   seek.addEventListener("change", () => {
     dragging = false;
-    api.seek(Number(seek.value));
+    attempt(api.seek(Number(seek.value)));
   });
   let frame = 0;
   vol.addEventListener("input", () => {
@@ -134,6 +134,9 @@ export function playerBar(): HTMLElement {
     el.classList.toggle("empty", !t);
     if (t?.videoId !== lastTrack) {
       lastTrack = t?.videoId;
+      document
+        .querySelectorAll<HTMLElement>(".content .row[data-video]")
+        .forEach((row) => row.classList.toggle("playing", !!lastTrack && row.dataset.video === lastTrack));
       const src = thumb(t?.thumbnails, 56);
       if (src) art.src = src;
       else art.removeAttribute("src");
@@ -166,8 +169,8 @@ export function playerBar(): HTMLElement {
       seek.value = String(Math.min(p.position, d || 1));
       pos.textContent = time(p.position);
     }
-    dur.textContent = time(p.duration);
-    if (document.activeElement !== vol) vol.value = String(p.volume);
+    if (dur.textContent !== time(p.duration)) dur.textContent = time(p.duration);
+    if (document.activeElement !== vol && Number(vol.value) !== p.volume) vol.value = String(p.volume);
     if (lastVolume !== p.volume) {
       mute.replaceChildren(icon(p.volume ? I.volume : I.mute));
       lastVolume = p.volume;

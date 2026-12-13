@@ -64,7 +64,10 @@ export function menu(anchor: HTMLElement, items: Action[], event?: MouseEvent) {
     ),
   );
   const r = anchor.getBoundingClientRect();
-  d.onclose = () => d.remove();
+  d.onclose = () => {
+    d.remove();
+    if (anchor.isConnected && !document.querySelector("dialog[open]")) anchor.focus({ preventScroll: true });
+  };
   d.onclick = (e) => {
     if (e.target === d) d.close();
   };
@@ -82,6 +85,12 @@ export function menu(anchor: HTMLElement, items: Action[], event?: MouseEvent) {
 export function options(el: HTMLElement, get: () => Action[]) {
   const more = tool(I.more, "More actions", () => menu(more, get()));
   el.oncontextmenu = (e) => menu(el, get(), e);
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      e.preventDefault();
+      menu(el, get());
+    }
+  });
   return more;
 }
 export function reorder(
@@ -103,7 +112,7 @@ export function reorder(
   el.ondrop = (e) => {
     el.classList.remove("drop");
     const src = e.dataTransfer?.getData(mime);
-    if (!src) return;
+    if (!src || !Number.isSafeInteger(+src) || +src < 0) return;
     e.preventDefault();
     if (+src !== index) drop(+src, index);
   };
