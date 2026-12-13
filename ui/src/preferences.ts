@@ -44,7 +44,6 @@ export const defaults = {
   keys: ["Ctrl+k", "Ctrl+f", "Ctrl+,", "q"],
   views: {} as Record<string, string>,
   stream: false,
-  immersive: false,
 };
 const key = "auris.ui.1";
 export const prefs = structuredClone(defaults);

@@ -10,7 +10,13 @@ Auris uses framework-free TypeScript and CSS in Tauri 2 with WebKitGTK. The Rust
 - **Up next** scrolls through 30 upcoming tracks per page in the sidebar and 60 in the expanded queue. Use Next tracks for the next page. Drag to reorder. Clearing the entire queue also stops playback.
 - **Personalization** includes editable shortcuts, resizable panels, keybindings and four theme presets. Preferences and pins are local to the desktop profile and shared across accounts. Theme JSON can be copied into or out of the editor.
 
-Lyrics, a detached Mini Player and several account and playback options require host support. See [backend requests](BACKEND_REQUESTS.md) for the exact gaps and current behavior.
+A detached Mini Player and several account and playback options require host support. See [backend requests](BACKEND_REQUESTS.md) for the exact gaps and current behavior.
+
+## Now Playing lyrics
+
+Click the player artwork to load YouTube Music lyrics for the current song. The title appears below the cover. Timed lines follow playback and support click-to-seek. Scroll to read ahead and choose **Resume sync** to follow playback again. Plain lyrics scroll manually.
+
+**Open LRC** attaches a timed file (up to 128 KiB) to the current video in local WebView storage. This override persists across accounts on the same desktop profile. **Use original** removes it. No lyric files are uploaded.
 
 ### Default keys
 

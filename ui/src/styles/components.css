@@ -339,41 +339,6 @@ section > .between {
 .queue-items > .flex {
   margin-bottom: 18px;
 }
-.stage {
-  display: grid;
-  min-height: calc(100vh - var(--bar) - var(--top) - 100px);
-  align-items: center;
-}
-.stage .track-info {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6%;
-  align-items: center;
-}
-.stage .hero {
-  width: 100%;
-  aspect-ratio: 1;
-  max-width: 52vh;
-  margin: auto;
-}
-.stage .track-info > .between {
-  align-items: start;
-  flex-direction: column;
-}
-.stage h2 {
-  font-size: 2rem;
-}
-.minimal .track-info {
-  display: flex;
-  align-items: center;
-}
-.minimal .hero {
-  width: 156px;
-}
-.minimal .track-info > .between {
-  align-items: center;
-  text-align: center;
-}
 .playerbar {
   grid-column: 1/-1;
   grid-row: 3;
@@ -531,13 +496,6 @@ input[type="checkbox"] {
   .home {
     display: flex;
     flex-direction: column;
-  }
-  .stage .track-info {
-    display: flex;
-    align-items: center;
-  }
-  .stage .hero {
-    max-width: 30vh;
   }
   .page-header {
     gap: 14px;

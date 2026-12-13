@@ -86,20 +86,29 @@ function trackInfo(t: Track, large: boolean) {
     ),
   );
 }
-export function nowPlaying() {
-  const stage = h("div", { class: "stage" });
-  const switcher = button("", () => {
-    prefs.immersive = !prefs.immersive;
-    save();
-    update();
+export async function nowPlaying(signal: AbortSignal) {
+  const { lyricsPanel } = await import("./lyrics");
+  if (signal.aborted) return h("div");
+  const cover = h("div", { class: "cover-column" });
+  const lyrics = lyricsPanel(signal);
+  const stage = h("div", { class: "stage" }, cover, lyrics.element);
+  const switcher = button("Minimal", () => {
+    const minimal = stage.classList.toggle("minimal");
+    switcher.textContent = minimal ? "Show lyrics" : "Minimal";
+    switcher.setAttribute("aria-pressed", String(minimal));
+    if (!minimal) lyrics.center();
   });
-  function update() {
-    stage.classList.toggle("minimal", prefs.immersive);
-    switcher.textContent = prefs.immersive ? "Artwork" : "Minimal";
+  let key = "";
+  const dispose = watch(["player", "session"], () => {
     const t = state.player.track;
-    stage.replaceChildren(t ? trackInfo(t, true) : h("p", { class: "empty", text: "Nothing playing yet." }));
-  }
-  update();
+    const next = [t?.videoId, t?.likeStatus, state.session.status].join(":");
+    if (next === key) return;
+    key = next;
+    switcher.hidden = !t;
+    cover.replaceChildren(t ? trackInfo(t, true) : h("p", { class: "empty", text: "Nothing playing yet." }));
+    lyrics.setTrack(t?.videoId);
+  });
+  signal.addEventListener("abort", dispose, { once: true });
   return h(
     "div",
     { class: "now-page" },
@@ -236,8 +245,6 @@ export function queuePanel() {
         info.append(
           t ? trackInfo(t, false) : h("p", { class: "empty", text: "Choose a song to start listening." }),
         );
-      if (now)
-        document.querySelector(".stage")?.replaceChildren(t ? trackInfo(t, true) : "Nothing playing yet.");
     }
     if (version !== state.queue.version || mode !== layout) {
       version = state.queue.version;
