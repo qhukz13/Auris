@@ -17,6 +17,7 @@ const content = h("div", { class: "content", attrs: { role: "main" } });
 const searchInput = h("input", { class: "input search", type: "search", placeholder: "Search songs, albums, artists", attrs: { "aria-label": "Search" } });
 
 let renderId = 0;
+let reported = false;
 async function render() {
   const id = ++renderId;
   const r = current();
@@ -27,6 +28,10 @@ async function render() {
     if (id !== renderId) return; // the user navigated away meanwhile
     content.replaceChildren(view);
     content.scrollTop = 0;
+    if (!reported) {
+      reported = true;
+      requestAnimationFrame(() => api.uiReady().catch(() => {}));
+    }
   } catch (e) {
     if (id === renderId) content.replaceChildren(errorView(e, render));
   }

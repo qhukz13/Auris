@@ -242,6 +242,7 @@ version = "0.1.0"
 dependencies = [
  "auris-core",
  "auris-player",
+ "libc",
  "serde",
  "serde_json",
  "souvlaki",

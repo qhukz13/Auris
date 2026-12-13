@@ -15,7 +15,12 @@ thiserror = "2"
 tracing = "0.1"
 
 [profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 4
+# Size-optimized: ~40% smaller binary and ~6 MB less resident memory (BENCHMARKS.md).
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
 strip = true
+
+# QuickJS runs the per-track challenge solver; at -Os it is ~25% slower.
+[profile.release.package.rquickjs-sys]
+opt-level = 3

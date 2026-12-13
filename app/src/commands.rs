@@ -64,7 +64,14 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         playlist_remove,
         playlist_create,
         playlist_delete,
+        ui_ready,
     ]
+}
+
+/// The UI has rendered its first view (startup timing; see bench/).
+#[tauri::command]
+fn ui_ready() {
+    crate::timing::mark("ui_ready");
 }
 
 /// Everything the UI needs to render its first frame.
@@ -78,6 +85,12 @@ pub struct Snapshot {
 #[tauri::command]
 fn get_snapshot(st: State<'_, AppState>) -> Snapshot {
     Snapshot { session: st.sessions.info(), player: st.player.state.borrow().clone(), queue: st.player.queue.borrow().clone() }
+}
+
+/// Page responses are the largest allocations; trim once they're freed.
+fn page(r: auris_core::Result<Page>) -> R<Page> {
+    crate::memory::trim_soon();
+    Ok(r?)
 }
 
 // ---- session ------------------------------------------------------------------------------
@@ -97,17 +110,17 @@ async fn sign_out(st: State<'_, AppState>) -> R<()> {
 
 #[tauri::command]
 async fn home(st: State<'_, AppState>, params: Option<String>) -> R<Page> {
-    Ok(pages::home(&st.api, params.as_deref()).await?)
+    page(pages::home(&st.api, params.as_deref()).await)
 }
 
 #[tauri::command]
 async fn explore(st: State<'_, AppState>) -> R<Page> {
-    Ok(pages::explore(&st.api).await?)
+    page(pages::explore(&st.api).await)
 }
 
 #[tauri::command]
 async fn library(st: State<'_, AppState>, section: LibrarySection) -> R<Page> {
-    Ok(pages::library(&st.api, section).await?)
+    page(pages::library(&st.api, section).await)
 }
 
 #[tauri::command]
@@ -115,7 +128,7 @@ async fn browse(st: State<'_, AppState>, browse_id: String, params: Option<Strin
     if browse_id.is_empty() {
         return Err(invalid("empty browse id"));
     }
-    Ok(pages::browse(&st.api, &browse_id, params.as_deref()).await?)
+    page(pages::browse(&st.api, &browse_id, params.as_deref()).await)
 }
 
 #[tauri::command]
@@ -124,12 +137,12 @@ async fn search(st: State<'_, AppState>, query: String, params: Option<String>) 
     if q.is_empty() {
         return Err(invalid("empty query"));
     }
-    Ok(pages::search(&st.api, q, params.as_deref()).await?)
+    page(pages::search(&st.api, q, params.as_deref()).await)
 }
 
 #[tauri::command]
 async fn continuation(st: State<'_, AppState>, token: String, kind: ContinuationKind) -> R<Page> {
-    Ok(pages::continuation(&st.api, &token, kind).await?)
+    page(pages::continuation(&st.api, &token, kind).await)
 }
 
 // ---- playback -----------------------------------------------------------------------------

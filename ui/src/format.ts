@@ -11,8 +11,12 @@ export function time(secs: number | null | undefined): string {
 /** Smallest thumbnail at least `px` CSS pixels wide (device pixels considered). */
 export function thumb(list: Thumbnail[] | undefined, px: number): string | undefined {
   if (!list || list.length === 0) return undefined;
-  const want = px * (window.devicePixelRatio || 1);
-  return (list.find((t) => t.width >= want) ?? list[list.length - 1]).url;
+  const want = Math.round(px * (window.devicePixelRatio || 1));
+  const url = (list.find((t) => t.width >= want) ?? list[list.length - 1]).url;
+  // Google-hosted images resize server-side: ask for the displayed size, so WebKit decodes
+  // (and keeps) no more pixels than it shows. i.ytimg.com thumbnails have fixed sizes.
+  if (!/googleusercontent\.com|ggpht\.com/.test(url)) return url;
+  return url.replace(/=w(\d+)-h(\d+)/, (m, w, h) => (+w > want ? `=w${want}-h${Math.round((+h * want) / +w)}` : m));
 }
 
 export function names(refs: Ref[] | undefined): string {

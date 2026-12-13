@@ -22,6 +22,8 @@ import type {
 export const api = {
   // session
   snapshot: () => invoke<Snapshot>("get_snapshot"),
+  /** Startup timing marker; no effect unless the app runs with AURIS_TIMING. */
+  uiReady: () => invoke<void>("ui_ready"),
   signIn: () => invoke<void>("sign_in"),
   signOut: () => invoke<void>("sign_out"),
 

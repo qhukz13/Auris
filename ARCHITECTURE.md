@@ -57,9 +57,12 @@ Electron was not considered beyond Pear's numbers (claimed 638 MB, 397 MB instal
   history and recommendations, as the web client sends them.
 
 ### auris-player (GStreamer via gstreamer-rs)
-`playbin3` with audio only (video sink `fakesink`, no video decode), `souphttpsrc`. Commands:
-load/play/pause/seek/volume/stop. Events: state, position (throttled to 1 Hz for the UI),
-buffering, end-of-stream, error. Gapless via `about-to-finish`. It knows nothing about YouTube.
+`playbin` with audio flags only (no video decode), `souphttpsrc`, `pulsesink` (PipeWire's Pulse
+server). Implements `auris_core::player::AudioEngine`: load/play/pause/seek/volume/stop and
+position; events: playing, paused, buffering, duration, end-of-stream, error, each tagged with the
+load generation so stale events are dropped. Seeks are ACCURATE. The next track's URL is resolved
+ahead of time, so a track change costs only stream setup; true gapless (`about-to-finish`) is not
+implemented. It knows nothing about YouTube.
 
 ### app (Tauri 2 shell)
 - Commands and events: the **only** frontend/backend contract, documented in `CODEX_HANDOFF.md` and
@@ -69,7 +72,7 @@ buffering, end-of-stream, error. Gapless via `about-to-finish`. It knows nothing
   The app never sees the password.
 - Tray and close-to-tray: closing the main window **destroys** the WebView (freeing ~100 MB) and
   playback continues. The tray icon recreates the window.
-- MPRIS (media keys, Xfce panel plugins) through `mpris-server` (zbus, no C deps).
+- MPRIS (media keys, Xfce panel plugins) through `souvlaki` (zbus, no C deps).
 - Single instance.
 
 ### ui (TypeScript, no framework)
@@ -77,6 +80,39 @@ Plain TypeScript modules plus CSS custom properties, bundled by Vite into static
 the binary. It renders the generic `Page/Section/Item` model, the queue and the player bar, and all
 state comes from backend events. There is no framework runtime. Codex may introduce one (e.g.
 Svelte) if it measures the cost.
+
+## Future: Auris Connect (not implemented)
+
+A planned companion app controls desktop playback over the LAN or a private VPN. Nothing of it is
+built yet. These are the seams it will use, which exist today:
+
+- **Commands are already UI-independent.** Every operation the desktop UI performs is a call into
+  `auris-core`: `PlayerHandle::send(player::Command)` for playback and the queue, `pages::*` for
+  home/explore/search/library/browse, and `Api` for likes, library edits and playlists.
+  `app/src/commands.rs` only checks input and maps errors; MPRIS and the tray already use the same
+  `PlayerHandle`. A Connect server is one more caller of the same functions. When it lands, move the
+  input checks from `commands.rs` into a small core facade, so both callers share them.
+- **One observable state.** The player actor owns playback and queue state and publishes them on
+  `tokio::sync::watch` channels (`PlayerHandle.state`, `PlayerHandle.queue`). Session status comes
+  from `Sessions`. These are the payloads of the UI events `player-state`, `queue` and `session`, all
+  serde types. A WebSocket hub subscribes to the same receivers and broadcasts the same JSON; `watch`
+  coalesces, so a slow client never builds up a backlog. `Queue.version` lets clients detect stale
+  views. Index-based queue commands should carry that version once several controllers can edit
+  concurrently, so the actor can reject stale edits.
+- **Credentials stay on the desktop.** The Google session lives only inside `Api` (redacted `Debug`,
+  never serialized to the UI). Remote clients get the same views the UI gets (pages, tracks, player
+  state, account name and photo) and never cookies, stream URLs or tracking URLs. Sign-in and sign-out
+  stay desktop-only.
+- **Pairing and authorization** (to be designed when built): a one-time code or QR shown on the
+  desktop, exchanged for a per-device random token stored in the data dir (0600). Each device can be
+  listed and revoked. TLS uses a self-signed certificate pinned at pairing. The server listens only
+  when Connect is enabled, on LAN/VPN interfaces.
+- **Optional, zero cost when off.** A separate crate (`crates/auris-connect`) behind a Cargo feature
+  of `app` that is off by default, plus a runtime setting. Disabled builds contain no server code and
+  no extra dependencies, and an enabled-but-off setting starts no tasks or sockets. The 200 MB budget
+  holds: the hub is a few tasks on the existing tokio runtime.
+- **Handoff** (later): the desktop exports `Saved` (queue, index, position), the same structure it
+  persists across restarts, and the mobile client resumes from it.
 
 ## Security
 - Session secrets never cross IPC to the UI and never appear in logs (log redaction tested).

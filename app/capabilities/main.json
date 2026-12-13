@@ -33,6 +33,7 @@
     "allow-playlist-add",
     "allow-playlist-remove",
     "allow-playlist-create",
-    "allow-playlist-delete"
+    "allow-playlist-delete",
+    "allow-ui-ready"
   ]
 }
