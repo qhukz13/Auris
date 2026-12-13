@@ -5,6 +5,19 @@ session, the YouTube Music API, stream resolution and playback through GStreamer
 runs in a Tauri 2 (WebKitGTK) window. **Your job is the UI, everything under `ui/`.** The backend
 is finished and tested; treat it as a fixed API.
 
+## Where things are
+
+| | Path | |
+|---|---|---|
+| **The app (work here)** | `/home/qhukz/Projects/auris` | git repo; the UI is `/home/qhukz/Projects/auris/ui/` |
+| The design (read only) | `/home/qhukz/Projects/auris-design/design/` | specs (`DESIGN_HANDOFF.md`, `DESIGN_SYSTEM.md`, `SCREEN_SPECIFICATIONS.md`, `INTERACTION_SPEC.md`, `CUSTOMIZATION_SPEC.md`), `tokens.json`, reference renders in `exports/`, the prototype in `prototype/` (incl. the Inter font files and their license) |
+
+The design is the source of truth for how the app looks and behaves. This document and
+`ui/src/ipc.ts` are the source of truth for what the backend can do. Don't edit the design folder,
+and don't build or run anything from it: the prototype is reference material, and its demo data,
+review affordances and whole-screen redraws stay out of the app (see the design's own
+`DESIGN_HANDOFF.md`).
+
 ## Status
 
 Phase 1 (functional client) and Phase 2 (performance) are done; see `BENCHMARKS.md`. What works:
@@ -16,7 +29,7 @@ Phase 1 (functional client) and Phase 2 (performance) are done; see `BENCHMARKS.
 - likes, saving to library, playlist add/remove/create/delete
 - plays reported to YouTube history
 - MPRIS (media keys, panel applets), tray with close-to-tray
-- state restored after a restart
+- state restored after a restart (queue, position, volume, repeat; verified)
 
 The current UI is deliberately plain. It's a functional reference, not a design.
 
@@ -33,6 +46,12 @@ cargo build -p auris                # debug app (rebuild after every UI build: a
 cargo build --release -p auris      # ~8 min (fat LTO): only for benchmarks and use
 cargo test --workspace              # core tests (parser fixtures, queue, player controller)
 ```
+
+**Single instance.** Only one Auris runs per session: launching a second one just focuses the window
+of the one already running. If the user's own Auris is open (it keeps running in the tray after its
+window is closed), quit it first with tray → Quit, or ask the user to, before running your build.
+The benchmarks avoid this on their own (private D-Bus session), but they also need nothing else
+running to give correct numbers.
 
 For quick UI iteration, `cd ui && npx vite` serves the UI in a browser, but `invoke` only works
 inside the app. Iterate on layout with the app itself: rebuild the UI, then `cargo build -p auris`
@@ -98,10 +117,30 @@ the UI by setting `location.hash` (`app/src/main.rs`, `bench_navigate`).
 - The CSP *image* sources in `app/tauri.conf.json`, if you need another thumbnail host.
 - Main-window options (size, minimum size, decorations, title) in `show_main` in `app/src/main.rs`:
   the one place in `app/src/` that's yours.
+- One narrow exception in `app/capabilities/main.json`: if the design needs a client-side title bar,
+  you may add the window permissions it needs (`core:window:allow-start-dragging`,
+  `allow-minimize`, `allow-toggle-maximize`, `allow-close`, `allow-is-maximized`, and
+  `allow-set-decorations` or `decorations(false)` in `show_main`). Nothing else in that file.
+
+## When the design needs something the backend doesn't have
+
+The design marks several features as proposed or service-dependent: for example lyrics, quality
+selection, close-to-tray and launch-at-login settings, a separate Mini Player window, account
+switching, waveform peaks, and search suggestions. Before building any feature, check that
+`ipc.ts` has what it needs. If it doesn't:
+- don't change `crates/` or `app/src/`, and don't fake it with sample data;
+- follow the design's own rule (`DESIGN_HANDOFF.md`, item 4): omit the control or explain its
+  absence;
+- add an entry to `ui/BACKEND_REQUESTS.md`: the feature, the screen, and the data or command it
+  needs. Backend changes are planned for later, from that list.
+
+Anything that needs only the browser side (`localStorage` preferences, themes, layout state, local
+recent searches, shortcuts stored locally) is fine. `SessionInfo.account` has a name and photo but no
+stable account ID; if something must be stored per account, note it in `BACKEND_REQUESTS.md`.
 
 ## What you must not change (ask first)
 
-- `crates/`, `app/src/` (except window options in `show_main`), `app/capabilities/`, `app/build.rs`.
+- `crates/`, `app/src/` (except window options in `show_main`), `app/capabilities/` (except the window permissions above), `app/build.rs`.
 - Sign-in, session storage, request signing, stream resolution, the challenge solver, playback and
   history reporting. These are security- and account-sensitive and covered by tests.
 - The CSP's `connect-src` (the UI makes no network requests of its own) and the capability list:
@@ -116,6 +155,10 @@ tray. WebKit's helper processes alone take ~130 MB, so the UI has almost no head
 and the method. Specifically:
 - Ship small. The current UI is about 25 KB JS + 9 KB CSS. A framework must justify itself in the
   measurements (Svelte/Solid-sized, not React-sized).
+- JavaScript runs **without the JIT** (`JSC_useJIT=0`, set by the app to save memory), so it is
+  interpreted: several times slower than in a browser. Keep work in scroll, resize, drag and
+  pointer-move handlers small, coalesce it into `requestAnimationFrame`, and update the DOM
+  incrementally instead of re-rendering whole views.
 - Lazy-load images (`loading="lazy"`), and request thumbnail sizes close to their display size
   (`format.ts` `thumb()`). Images dominate WebProcess memory.
 - No timers or animations running while idle or while the window is hidden. Avoid continuous CSS
@@ -137,6 +180,12 @@ bench/run.py navigate --seconds 300
 
 A regression is idle PSS up more than ~10 MB, `ui_ready` up more than ~200 ms, or navigation memory
 that doesn't level off.
+
+## Git
+
+Work on a branch (e.g. `ui-redesign`) in `/home/qhukz/Projects/auris` and commit in logical steps.
+Don't push or open pull requests without the user's approval. No secrets, session files or personal
+data in commits; `ui/dist`, `node_modules` and `bench/results/raw` are already ignored.
 
 ## Known limitations
 
