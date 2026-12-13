@@ -14,7 +14,9 @@ A detached Mini Player and several account and playback options require host sup
 
 ## Now Playing lyrics
 
-Click the player artwork to load YouTube Music lyrics for the current song. The title appears below the cover. Timed lines follow playback and support click-to-seek. Scroll to read ahead and choose **Resume sync** to follow playback again. Plain lyrics scroll manually.
+Synced is the default view. Change it in **Settings → Appearance → Default view** or use the in-player selector for the current visit. Lyrics focus gives the text more room. Minimal hides the lyrics. Appearance also offers larger text and an enhanced effects switch. Turn effects off to remove blur and smooth scrolling.
+
+Click the player artwork to load YouTube Music lyrics for the current song. The title appears below the cover. Timed lines follow playback and support click-to-seek. Scroll to read ahead and choose **Return to live line** to follow playback again. Plain lyrics scroll manually.
 
 **Open LRC** attaches a timed file (up to 128 KiB) to the current video in local WebView storage. This override persists across accounts on the same desktop profile. **Use original** removes it. No lyric files are uploaded.
 

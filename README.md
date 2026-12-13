@@ -11,6 +11,7 @@ Version **0.1.0** is the first working version with the Auris Refined interface.
 - **Find music** from the top search bar. Preview results as you type, or press Enter for the full results and filters.
 - **Manage your library** with liked songs, saved albums, artists and playlists. Create playlists and add or remove tracks.
 - **Plan what plays next** with the two buttons beside each song's duration. Drag tracks to reorder the queue, start song radio or switch to the full Now Playing view.
+- **Follow lyrics** by clicking the player artwork. Synced centers the current line when timestamps are available. Choose Lyrics focus or Minimal under Settings → Appearance.
 - **Make the layout yours** with resizable side panels, a compact sidebar, custom shortcuts, four theme presets and editable keyboard bindings.
 - **Listen in the background** with tray controls and MPRIS media keys. Auris restores the queue, playback position, volume and repeat mode when you reopen it.
 
@@ -57,7 +58,7 @@ To launch Auris from your desktop's application menu, follow the [per-user insta
 
 ## Current limits
 
-- Lyrics, gapless playback and a detached Mini Player are unavailable. Some sorting and bulk actions apply only to loaded tracks.
+- Some tracks have only plain lyrics or no lyrics. Gapless playback and a detached Mini Player are unavailable. Some sorting and bulk actions apply only to loaded tracks.
 - Preferences, pins and shortcuts are shared by accounts using the same desktop profile.
 - The latest measured release used **245 MB** median process-tree memory during playback with the window open. Median cold startup to the first populated Home section was **3.46 seconds**. Both exceed the project's goals of 200 MB and two seconds. Results vary with hardware and network response time.
 
