@@ -130,7 +130,7 @@ export function card(it: Item, ctx: PageContext = base) {
     h(
       "div",
       { class: "card-art" },
-      art(it.thumbnails, prefs.theme.art),
+      art(it.thumbnails, prefs.theme.art, "art", it.kind === "playlist" ? it.title : undefined),
       it.browseId &&
         prefs.pinned.includes(it.browseId) &&
         h("span", { class: "pin-badge", title: "Pinned" }, icon(I.pin)),
@@ -196,6 +196,20 @@ export function row(it: Item, ctx: PageContext = base, play = () => open(it), mo
       heart.classList.add("heart");
       heart.classList.toggle("active", it.likeStatus === "like");
       el.append(heart);
+    }
+    if (id && !choose) {
+      const enqueue = (next: boolean) => {
+        const track = toTrack(it);
+        if (track) attempt(api.enqueue([track], next), next ? "Playing next" : "Added to queue");
+      };
+      el.append(
+        h(
+          "div",
+          { class: "queue-actions" },
+          tool(I.playNext, "Play next", () => enqueue(true)),
+          tool(I.addQueue, "Add to queue", () => enqueue(false)),
+        ),
+      );
     }
     el.append(h("small", { text: it.durationSecs ? time(it.durationSecs) : "" }));
     if (!mode) el.append(more);

@@ -12,7 +12,23 @@ export function tool(path: string, title: string, click: () => void) {
     icon(path),
   );
 }
-export function art(images: Thumbnail[] | undefined, width: number, cls = "art") {
+export function art(images: Thumbnail[] | undefined, width: number, cls = "art", playlist?: string) {
+  function fallback() {
+    if (!playlist) return h("span", { class: cls + " fallback" }, icon(I.lists));
+    const initials = playlist
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => Array.from(word)[0])
+      .join("")
+      .toLocaleUpperCase();
+    return h(
+      "span",
+      { class: cls + " fallback monogram", attrs: { "aria-hidden": "true" } },
+      h("span", { text: initials }),
+      icon(I.lists),
+    );
+  }
   const src = thumb(images, width);
   return src
     ? h("img", {
@@ -23,10 +39,10 @@ export function art(images: Thumbnail[] | undefined, width: number, cls = "art")
         decoding: "async",
         onerror: (e: Event) => {
           const img = e.target as HTMLImageElement;
-          img.replaceWith(h("span", { class: cls + " fallback" }, icon(I.lists)));
+          img.replaceWith(fallback());
         },
       })
-    : h("span", { class: cls + " fallback" }, icon(I.lists));
+    : fallback();
 }
 export function pair(title: string, sub: string) {
   return h(

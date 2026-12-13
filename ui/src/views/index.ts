@@ -41,11 +41,19 @@ function account() {
     h("h1", { text: "Account" }),
     h(
       "section",
-      { class: "sheet stack" },
-      a?.photo && art(a.photo, 64, "avatar"),
-      h("h2", { text: title }),
-      a?.handle && h("small", { text: a.handle }),
-      a?.premium && h("strong", { class: "accent", text: "YouTube Music Premium" }),
+      { class: "sheet stack account-card" },
+      h(
+        "div",
+        { class: "flex profile" },
+        a?.photo && art(a.photo, 64, "avatar"),
+        h(
+          "div",
+          { class: "pair grow" },
+          h("h2", { text: title }),
+          a?.handle && h("small", { text: a.handle }),
+          a?.premium && h("strong", { class: "accent", text: "YouTube Music Premium" }),
+        ),
+      ),
       personal()
         ? button("Sign out", () => {
             if (confirm("Sign out of YouTube Music? Local shortcuts stay on this device."))
@@ -99,67 +107,11 @@ function recent() {
 }
 function search(r: Route) {
   const q = r.query.get("q") || "";
-  const field = h("input", {
-    class: "input grow",
-    type: "search",
-    value: q,
-    placeholder: "Search songs, artists, albums and playlists",
-  });
   const results = h("div");
-  const matches = h("div", { class: "suggestions" });
-  field.oninput = () => {
-    const term = field.value.trim().toLocaleLowerCase();
-    matches.replaceChildren(
-      ...prefs.recent
-        .filter((name) => term && name.toLocaleLowerCase().includes(term))
-        .slice(0, 5)
-        .map((name) => button(name, () => go(searchPath(name)), "dialog-item")),
-    );
-  };
-  field.onkeydown = (e) => {
-    if (e.key === "ArrowDown" && matches.firstChild) {
-      e.preventDefault();
-      matches.querySelector("button")?.focus();
-    }
-    if (e.key === "Escape") matches.replaceChildren();
-  };
-  matches.onkeydown = (e) => {
-    if (e.key === "Escape") {
-      matches.replaceChildren();
-      field.focus();
-    }
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      e.preventDefault();
-      const el = e.target as HTMLElement;
-      (
-        ((e.key === "ArrowUp" ? el.previousElementSibling : el.nextElementSibling) as HTMLElement | null) ||
-        field
-      ).focus();
-    }
-  };
-  const submit = () => {
-    matches.replaceChildren();
-    const next = field.value.trim();
-    if (next === q && !r.query.has("p")) load();
-    else go(next ? searchPath(next) : "/search");
-  };
   const el = h(
     "div",
     { class: "stack" },
-    h("h1", { text: "Search" }),
-    h(
-      "form",
-      {
-        class: "flex",
-        onsubmit: (e: Event) => {
-          e.preventDefault();
-          submit();
-        },
-      },
-      field,
-      h("button", { class: "btn primary", text: "Search" }),
-    ),
-    matches,
+    h("h1", { text: q ? "Results for “" + q + "”" : "Search" }),
     results,
   );
   let revision = 0;
@@ -263,7 +215,7 @@ async function home(r: Route, signal: AbortSignal) {
           list.sort((a, b) => rank(a) - rank(b));
         }
         const mode = prefs.modes[i] === "Auto" ? ["Grid", "Compact", "List", "List"][i] : prefs.modes[i];
-        const max = prefs.limits[i] || 8;
+        const max = prefs.limits[i] || (mode === "List" ? 10 : 12);
         body.className =
           "items " + (mode === "Grid" ? "items-grid" : mode === "Compact" ? "replays" : "items-list");
         const renderItem = (it: Item) =>
@@ -273,20 +225,34 @@ async function home(r: Route, signal: AbortSignal) {
         if (!visible.length) body.append(h("small", { text: "Nothing here yet." }));
         else if (!prefs.limits[i] && mode === "Grid") {
           // Avoid decoding clipped covers or creating invisible keyboard stops.
+          let start = 0,
+            columns = 0;
+          const prev = tool(I.back, "Previous items", () => display(start - columns));
+          const next = tool(I.forward, "More items", () => display(start + columns));
+          const arrows = h("div", { class: "flex shelf-controls" }, prev, next);
+          const title = s.querySelector("h2")!;
+          title.after(arrows);
+          function display(index: number) {
+            start = Math.max(0, Math.min(list.length - columns, index));
+            arrows.hidden = list.length <= columns;
+            prev.disabled = start === 0;
+            next.disabled = start + columns >= list.length;
+            body.replaceChildren(...list.slice(start, start + columns).map(renderItem));
+          }
           const resize = (width: number) => {
             const large = width >= 1024;
             const gap = large ? 24 : 18;
-            const cols = Math.max(
+            const count = Math.max(
               1,
               Math.min(
                 visible.length,
                 Math.round((width + gap) / (prefs.theme.art * (large ? 1.15 : 1) + gap)),
               ),
             );
-            if (cols === body.childElementCount) return;
-            body.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
-            while (body.childElementCount > cols) body.lastElementChild!.remove();
-            while (body.childElementCount < cols) body.append(renderItem(visible[body.childElementCount]));
+            if (columns === count) return;
+            columns = count;
+            body.style.gridTemplateColumns = "repeat(" + count + ",minmax(0,1fr))";
+            display(start);
           };
           const width = document.querySelector("main")!.clientWidth;
           resize(width - (width >= 1120 ? 96 : width > 760 ? 64 : 40));

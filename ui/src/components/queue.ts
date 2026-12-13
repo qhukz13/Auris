@@ -115,9 +115,14 @@ export function nowPlaying() {
 function entries(full: boolean, offset = 0) {
   const q = state.queue,
     first = (q.current ?? -1) + 1,
-    height = full ? 60 : 5;
+    height = full ? 60 : 30;
   const list = h("div", { class: "queue-items" });
-  const jump = (i: number) => list.replaceWith(entries(full, i));
+  const jump = (i: number) => {
+    const next = entries(full, i);
+    list.replaceWith(next);
+    next.scrollIntoView({ block: "start" });
+    next.querySelector<HTMLButtonElement>(".queue-item button")?.focus({ preventScroll: true });
+  };
   if (offset) list.append(button("Previous tracks", () => jump(Math.max(0, offset - height))));
   if (full && q.current !== null && !offset) {
     const t = q.tracks[q.current];
@@ -131,7 +136,11 @@ function entries(full: boolean, offset = 0) {
     h(
       "div",
       { class: "between" },
-      h("h3", { text: "Up next" }),
+      h(
+        "h3",
+        { text: "Up next" },
+        h("small", { class: "queue-count", text: String(Math.max(0, q.tracks.length - first)) }),
+      ),
       full
         ? button("Clear queue", () => {
             if (confirm("Stop playback and clear the entire queue?")) attempt(api.player("clear"));
@@ -177,11 +186,7 @@ function entries(full: boolean, offset = 0) {
     list.append(row);
   });
   if (first + offset + height < q.tracks.length)
-    list.append(
-      full
-        ? button("Next tracks", () => jump(offset + height))
-        : button("View queue", () => go("/queue"), "link"),
-    );
+    list.append(button("Next tracks", () => jump(offset + height), "link"));
   return list;
 }
 export function queueView() {

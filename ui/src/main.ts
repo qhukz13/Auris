@@ -1,3 +1,4 @@
+import { topSearch } from "./components/search";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/components.css";
@@ -31,7 +32,8 @@ async function render() {
     if (signal.aborted) return;
     content.replaceChildren(view);
     content.scrollTop = 0;
-    if (r.name === "search") view.querySelector<HTMLInputElement>("input")?.focus();
+    if (r.name === "search" && !r.query.has("q"))
+      document.querySelector<HTMLInputElement>(".music-search input")?.focus();
     if (!reported) {
       reported = true;
       requestAnimationFrame(() => api.uiReady().catch(showError));
@@ -136,11 +138,13 @@ function quick() {
   };
 }
 function find() {
-  const input = content.querySelector<HTMLInputElement>("input[type=search]");
+  const input =
+    content.querySelector<HTMLInputElement>("input[type=search]") ??
+    document.querySelector<HTMLInputElement>(".music-search input");
   if (input) {
     input.focus();
     input.select();
-  } else go("/search");
+  }
 }
 function keys(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return;
@@ -215,7 +219,8 @@ async function main() {
     tool(I.back, "Back", () => history.back()),
     tool(I.forward, "Forward", () => history.forward()),
     h("span", { class: "grow" }),
-    tool(I.search, "Quick Search", quick),
+    topSearch(),
+    h("span", { class: "grow" }),
     tool(I.explore, "Explore", () => go("/explore")),
     account,
     tool(I.settings, "Settings", () => go("/settings")),

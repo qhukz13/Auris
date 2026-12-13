@@ -28,6 +28,7 @@ export const defaultTheme = {
   motion: true,
 };
 export const defaults = {
+  layoutVersion: 2,
   compact: false,
   queue: true,
   left: 212,
@@ -38,7 +39,7 @@ export const defaults = {
   recent: [] as string[],
   order: [0, 1, 2, 3],
   hidden: [] as number[],
-  limits: [0, 0, 3, 3],
+  limits: [0, 0, 0, 0],
   modes: ["Auto", "Auto", "Auto", "Auto"],
   keys: ["Ctrl+k", "Ctrl+f", "Ctrl+,", "q"],
   views: {} as Record<string, string>,
@@ -48,7 +49,11 @@ export const defaults = {
 const key = "auris.ui.1";
 export const prefs = structuredClone(defaults);
 try {
-  Object.assign(prefs, JSON.parse(localStorage.getItem(key) ?? "{}"));
+  const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
+  Object.assign(prefs, stored);
+  // Upgrade only the old default combination. Keep individual count overrides.
+  if (!stored.layoutVersion && prefs.limits.join() === "0,0,3,3" && prefs.modes.every((m) => m === "Auto"))
+    prefs.limits = [...defaults.limits];
 } catch {
   /* Use in-memory preferences if storage is unavailable. */
 }
