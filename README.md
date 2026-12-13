@@ -9,4 +9,4 @@ playlists, history and recommendations. It does not bypass subscriptions or acce
 - [RESEARCH.md](RESEARCH.md): survey of existing clients and prototype measurements
 - [ARCHITECTURE.md](ARCHITECTURE.md): the chosen design and why
 
-Status: Phase 0 complete (architecture validated); Phase 1 in progress.
+Status: working client (Phase 1) and performance pass (Phase 2) done; see `BENCHMARKS.md`. UI redesign handoff: `CODEX_HANDOFF.md`. Future remote control: "Auris Connect" in `ARCHITECTURE.md`.
