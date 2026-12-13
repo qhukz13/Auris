@@ -1,7 +1,7 @@
 import { h } from "../dom";
 import { I } from "../icons";
 import { go } from "../router";
-import { state, set } from "../store";
+import { state, set, watch } from "../store";
 import {
   applyTheme,
   defaults,
@@ -21,6 +21,7 @@ const categories = {
   appearance: "Appearance",
   layout: "Layout",
   playback: "Playback",
+  lyrics: "Lyrics",
   shortcuts: "Shortcuts & keys",
   performance: "Performance",
   advanced: "Advanced",
@@ -270,7 +271,123 @@ function bindings() {
   );
   return box;
 }
-export function settings(category = "general") {
+const sources = ["LRCLIB (LRC)", "LRCLIB", "YouTube Music"];
+
+function trackLyrics(signal: AbortSignal) {
+  const box = h("div", { class: "stack" });
+  let revision = 0,
+    current = "";
+  async function draw() {
+    const track = state.player.track;
+    const token = ++revision;
+    const stale = () => signal.aborted || token !== revision;
+    current = track?.videoId ?? "";
+    if (!track) {
+      box.replaceChildren(h("small", { text: "Play a song to adjust its timing or open an LRC file." }));
+      return;
+    }
+    const id = track.videoId;
+    const { resolveLyrics, knownFormat, correctionKey, timed, describe } = await import("../lyricsSources");
+    if (stale()) return;
+    const key = "auris.source." + id,
+      local = "auris.lrc." + id;
+    const hasFile = !!localStorage.getItem(local);
+    const choice = localStorage.getItem(key) || "Auto";
+    const source = select(
+      ["Auto", ...sources, ...(hasFile ? ["Local LRC"] : [])],
+      choice === "Local LRC" && !hasFile ? "Auto" : choice,
+      "Song source",
+      (value) => {
+        if (value === "Auto") localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+        draw();
+      },
+    );
+    source.options[0].textContent = hasFile ? "Auto · Local file" : "Use default";
+    const file = h("input", { type: "file", accept: ".lrc", hidden: true });
+    file.onchange = async () => {
+      const f = file.files?.[0];
+      file.value = "";
+      if (!f || stale()) return;
+      try {
+        if (f.size > 131072) throw Error();
+        const text = await f.text();
+        const { lrc } = await import("../timeline");
+        if (stale()) return;
+        lrc(text);
+        localStorage.setItem(local, text);
+        localStorage.setItem(key, "Local LRC");
+        draw();
+      } catch {
+        toast("Could not save this file. Choose a valid timed LRC up to 128 KiB.", "error");
+      }
+    };
+    const actions = line(
+      "Local file",
+      file,
+      button("Open LRC", () => file.click()),
+    );
+    if (hasFile)
+      actions.append(
+        button("Remove file", () => {
+          localStorage.removeItem(local);
+          if (choice === "Local LRC") localStorage.removeItem(key);
+          draw();
+        }),
+      );
+    const status = h("small", { text: "Checking lyrics…" });
+    const timing = h("div");
+    box.replaceChildren(
+      h("h3", { class: "cut", text: track.title }),
+      line("Song source", source),
+      status,
+      timing,
+      actions,
+    );
+    const { data, failed } = await resolveLyrics(id, stale);
+    if (stale()) return;
+    for (const option of Array.from(source.options)) {
+      const format = knownFormat(id, option.value);
+      if (format) option.textContent = option.value + " · " + format;
+    }
+    if (!data) {
+      status.textContent = failed ? "Lookup failed" : "No lyrics from this source";
+      return;
+    }
+    status.textContent = data.provider + " · " + describe(data, track).format;
+    if (!timed(data)) return;
+    const offsetKey = correctionKey(id, data);
+    let delay = Number(localStorage.getItem(offsetKey)) || 0;
+    const reset = button("", () => adjust(0));
+    reset.title = "Reset timing";
+    function display() {
+      reset.textContent = (delay > 0 ? "+" : "") + delay + " ms";
+    }
+    function adjust(value: number) {
+      delay = Math.max(-10000, Math.min(10000, value));
+      localStorage.setItem(offsetKey, String(delay));
+      display();
+    }
+    display();
+    timing.append(
+      line(
+        "Timing",
+        button("−100 ms", () => adjust(delay - 100)),
+        reset,
+        button("+100 ms", () => adjust(delay + 100)),
+      ),
+      h("small", { text: "Minus shows lyrics earlier. Plus shows them later. Click the value to reset." }),
+    );
+  }
+  if (!signal.aborted) {
+    const stop = watch(["player"], () => {
+      if (!revision || current !== (state.player.track?.videoId ?? "")) draw();
+    });
+    signal.addEventListener("abort", stop, { once: true });
+  }
+  return { box, draw };
+}
+export function settings(category = "general", signal: AbortSignal) {
   const key = Object.hasOwn(categories, category) ? (category as keyof typeof categories) : "general";
   const pane = h("div", { class: "stack" }, h("h2", { text: categories[key] }));
   function toggle(name: string, k: "compact" | "queue" | "stream") {
@@ -295,12 +412,17 @@ export function settings(category = "general") {
       );
       break;
     case "appearance":
+      pane.append(themes());
+      break;
+    case "lyrics": {
+      const song = trackLyrics(signal);
       pane.append(
         h("h3", { text: "Now Playing" }),
         line(
-          "Prefer lyrics from",
-          select(["YouTube Music", "LRCLIB"], prefs.lyricsFirst, "Prefer lyrics from", (v) => {
+          "Default source",
+          select(sources, prefs.lyricsFirst, "Default source", (v) => {
             prefs.lyricsFirst = v;
+            song.draw();
             save();
           }),
         ),
@@ -326,9 +448,13 @@ export function settings(category = "general") {
           }),
         ),
         h("small", { text: "Turn off for lower resource use. Untimed songs display plain lyrics." }),
-        themes(),
+        h("small", {
+          text: "LRCLIB receives the song title and first artist. Auto falls back to another source when timing is missing.",
+        }),
+        song.box,
       );
       break;
+    }
     case "layout":
       pane.append(toggle("Compact sidebar", "compact"), toggle("Show Now Playing", "queue"));
       for (const k of ["left", "right"] as const) {

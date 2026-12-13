@@ -376,7 +376,7 @@ export async function buildView(r: Route, signal: AbortSignal): Promise<HTMLElem
     case "now":
       return nowPlaying(signal);
     case "settings":
-      return (await import("./settings")).settings(r.arg);
+      return (await import("./settings")).settings(r.arg, signal);
     case "shortcuts":
       return h(
         "div",

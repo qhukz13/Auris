@@ -92,26 +92,17 @@ export async function nowPlaying(signal: AbortSignal) {
   const cover = h("div", { class: "cover-column" });
   const lyrics = lyricsPanel(signal);
   const stage = h("div", { class: "stage" }, cover, lyrics.element);
-  const switcher = h("div", { class: "lyrics-modes" });
-  function layout(mode: string) {
-    stage.classList.toggle("minimal", mode === "Minimal");
-    stage.classList.toggle("lyric-focus", mode === "Lyrics focus");
-    for (const child of switcher.children)
-      child.setAttribute("aria-pressed", String(child.textContent === mode));
-    lyrics.center();
-  }
-  for (const name of ["Synced", "Lyrics focus", "Minimal"])
-    switcher.append(button(name, () => layout(name), "plain"));
-  layout(prefs.lyricsLayout);
+  const minimal = prefs.lyricsLayout === "Minimal";
+  stage.classList.toggle("minimal", minimal);
+  stage.classList.toggle("lyric-focus", prefs.lyricsLayout === "Lyrics focus");
   let key = "";
   const dispose = watch(["player", "session"], () => {
     const t = state.player.track;
     const next = [t?.videoId, t?.likeStatus, state.session.status].join(":");
     if (next === key) return;
     key = next;
-    switcher.hidden = !t;
     cover.replaceChildren(t ? trackInfo(t, true) : h("p", { class: "empty", text: "Nothing playing yet." }));
-    lyrics.setTrack(t?.videoId);
+    if (!minimal) lyrics.setTrack(t?.videoId);
   });
   signal.addEventListener("abort", dispose, { once: true });
   return h(
@@ -120,7 +111,7 @@ export async function nowPlaying(signal: AbortSignal) {
     h(
       "div",
       { class: "between" },
-      switcher,
+      h("span"),
       tool(I.remove, "Exit Now Playing", () => history.back()),
     ),
     stage,

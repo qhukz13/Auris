@@ -34,18 +34,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
             (window.calls ??= []).push(args.provider);
             return args.provider === "LRCLIB" ? null : { lines: [{ start: null, text: "Static" }] };
           }
-          if (cmd === "lyrics" && args.provider === "LRCLIB")
+          if (cmd === "lyrics" && args.provider === "YouTube Music")
             return new Promise(
-              (resolve) =>
-                (window.finish = () =>
-                  resolve({
-                    lines: [{ start: 0, text: "obsolete" }],
-                    alternative: [{ start: 10.41, text: "Independent LRC" }],
-                  })),
+              (resolve) => (window.finish = () => resolve({ lines: [{ start: 0, text: "obsolete" }] })),
             );
           if (cmd === "lyrics")
             return {
-              lines: [0, 12.89, 17.8, 18.69, 23.03, 24.96, 28.26].map((start, i) => ({
+              lines: [{ start: 0, text: "Other timing" }],
+              alternative: [0, 12.89, 17.8, 18.69, 23.03, 24.96, 28.26].map((start, i) => ({
                 start,
                 text: "Cue " + i,
               })),
@@ -87,26 +83,42 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
       !log.some(([l, t]) => l === "Cue 3" && Math.abs(t - 1690) < 90)
     )
       throw Error("late cue");
-    const select = page.locator(".lyrics select");
-    await select.selectOption({ value: "LRCLIB" });
+    if (await page.locator(".lyrics select, .lyrics-modes, .timing, .lyrics input").count())
+      throw Error("Player settings visible");
+    const route = (path) => page.evaluate((p) => (location.hash = p), path);
+    await route("/settings/lyrics");
+    const select = page.getByLabel("Song source");
+    await page.getByText("0 ms", { exact: true }).waitFor();
+    if (
+      (await page.getByLabel("Default source").inputValue()) !== "LRCLIB (LRC)" ||
+      (await page.getByLabel("Default view").inputValue()) !== "Synced"
+    )
+      throw Error("Defaults");
+    await select.selectOption("YouTube Music");
     await page.waitForFunction(() => window.finish);
-    await select.selectOption({ value: "YouTube Music" });
+    await select.selectOption("LRCLIB (LRC)");
     await page.evaluate(() => window.finish());
-    await page.waitForTimeout(100);
-    if ((await page.locator("[aria-current=true]").innerText()) !== "Cue 1") throw Error("Stale source");
-    await page.locator(".timing button").last().click();
+    await page.getByText("+100 ms", { exact: true }).click();
+    await route("/now");
     if ((await page.locator("[aria-current=true]").innerText()) !== "Cue 0") throw Error("Later adjustment");
-    await page.locator(".timing button").nth(1).click();
-    await page.locator(".line").nth(2).click();
+    await route("/settings/lyrics");
+    await page.getByTitle("Reset timing").click();
+    await page.getByLabel("Default view").selectOption("Lyrics focus");
+    await route("/now");
+    await page.locator(".stage.lyric-focus .line").nth(2).click();
     if ((await page.evaluate(() => window.seek)) !== 17.8) throw Error("Click to seek");
-    await select.selectOption({ value: "LRCLIB (LRC)" });
-    if ((await page.locator("[aria-current=true]").innerText()) !== "Independent LRC")
-      throw Error("Line alternative");
+    await route("/settings/lyrics");
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({ name: "sample.lrc", mimeType: "text/plain", buffer: Buffer.from("[00:01]Local cue") });
+    await page.getByText("Remove file").waitFor();
+    await route("/now");
+    await page.getByText("Local cue").waitFor();
     await page.evaluate(() => update(10, "playing", "plainonly00"));
     await page.getByText("Static").waitFor();
     if (
       (await page.locator("[aria-current=true]").count()) ||
-      (await page.evaluate(() => window.calls)).join() !== "YouTube Music,LRCLIB"
+      (await page.evaluate(() => window.calls)).join() !== "LRCLIB,YouTube Music"
     )
       throw Error("Untimed fallback");
   } finally {

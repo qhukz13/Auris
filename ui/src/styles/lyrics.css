@@ -85,22 +85,6 @@
     color calc(var(--motion) * 3),
     transform calc(var(--motion) * 3);
 }
-.lyrics-modes {
-  display: flex;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--surface);
-}
-.lyrics-modes button {
-  padding: 9px 12px;
-  color: var(--muted);
-  border-radius: 7px;
-  font-size: 0.93rem;
-}
-.lyrics-modes button[aria-pressed="true"] {
-  background: var(--raised);
-  color: var(--fg);
-}
 .verse.timed {
   padding-block: 0;
   overflow-anchor: none;
@@ -284,18 +268,4 @@
   color: var(--action);
   text-decoration: underline;
   text-underline-offset: 0.14em;
-}
-.lyrics .timing {
-  font-variant-numeric: tabular-nums;
-}
-.timing button {
-  min-width: 24px;
-  min-height: 28px;
-}
-.lyrics select {
-  background: var(--surface);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 5px;
 }

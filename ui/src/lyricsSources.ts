@@ -1,3 +1,4 @@
+import { lrc, normalize } from "./timeline";
 import { api } from "./ipc";
 import type { Lyrics, Track } from "./types";
 import { prefs } from "./preferences";
@@ -39,6 +40,7 @@ export function providerOrder(preferred: string, first = prefs.lyricsFirst) {
   const names = ["YouTube Music", "LRCLIB"];
   if (preferred === "LRCLIB (LRC)") return [preferred];
   if (names.includes(preferred)) return [preferred];
+  if (first === "LRCLIB (LRC)") return [first, "LRCLIB", "YouTube Music"];
   return first === names[0] ? names : names.reverse();
 }
 export async function lookup(id: string, provider: string): Promise<Lyrics | null> {
@@ -72,4 +74,40 @@ export function timed(data: Lyrics) {
         l.start !== null && Number.isFinite(l.start) && l.start >= 0 && (!i || l.start >= a[i - 1].start!),
     )
   );
+}
+
+export function correctionKey(id: string, data: Lyrics, rows = normalize(data)) {
+  const hash = rows.reduce((n, r) => (Math.imul(31, n) + (Math.round((r.start ?? 0) * 1000) | 0)) | 0, 0);
+  return ["auris.offset", id, data.provider, data.resultId || "", hash].join(".");
+}
+
+export async function resolveLyrics(
+  id: string,
+  cancelled: () => boolean,
+): Promise<{ data?: Lyrics; failed?: boolean }> {
+  const choice = localStorage.getItem("auris.source." + id) || "Auto";
+  if (choice === "Local LRC" || choice === "Auto") {
+    const input = localStorage.getItem("auris.lrc." + id);
+    if (input) {
+      try {
+        return { data: { ...lrc(input), provider: "Local LRC" } };
+      } catch {}
+    }
+    if (choice === "Local LRC") return {};
+  }
+  let fallback: Lyrics | undefined,
+    failed = false;
+  for (const provider of providerOrder(choice)) {
+    if (cancelled()) return {};
+    try {
+      const data = await lookup(id, provider);
+      if (!data || (!data.lines.length && !data.instrumental)) continue;
+      const candidate = { ...data, provider };
+      if (timed(data) || data.instrumental) return { data: candidate };
+      fallback ??= candidate;
+    } catch {
+      failed = true;
+    }
+  }
+  return { data: fallback, failed };
 }

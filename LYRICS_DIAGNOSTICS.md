@@ -1,5 +1,7 @@
 # Timing investigation
 
+These original measurements predate the change to LRCLIB (LRC) as the default. Settings → Lyrics now contains source, view, offset and import controls. A fresh benchmark profile uses the new default, so its cue times can differ from the YouTube baseline.
+
 ## Reproduction
 
 Green Day, American Idiot, album American Idiot, **VyV54YwPAkk**, 175 seconds (2:55). The public album recording matches the reported item. Native playback used the release binary, an isolated profile, the project's null audio sink, YouTube Music timedLyricsData and no user adjustment. This reproduces selection and playback of the recording. It cannot establish when vocals reached a listener's ears.

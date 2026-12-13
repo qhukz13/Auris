@@ -46,7 +46,8 @@ export const defaults = {
   stream: false,
   lyricsLayout: "Synced",
   lyricsEffects: true,
-  lyricsFirst: "YouTube Music",
+  lyricsFirst: "LRCLIB (LRC)",
+  lyricsVersion: 1,
   lyricsSize: "Standard",
 };
 const key = "auris.ui.1";
@@ -54,6 +55,8 @@ export const prefs = structuredClone(defaults);
 try {
   const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
   Object.assign(prefs, stored);
+  if (!stored.lyricsVersion && stored.lyricsFirst === "YouTube Music")
+    prefs.lyricsFirst = defaults.lyricsFirst;
   // Upgrade only the old default combination. Keep individual count overrides.
   if (!stored.layoutVersion && prefs.limits.join() === "0,0,3,3" && prefs.modes.every((m) => m === "Auto"))
     prefs.limits = [...defaults.limits];
