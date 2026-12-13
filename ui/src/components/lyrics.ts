@@ -85,6 +85,33 @@ export function lyricsPanel(signal: AbortSignal) {
   );
   element.classList.toggle("simple", !prefs.lyricsEffects);
   element.classList.toggle("large", prefs.lyricsSize === "Large");
+  // Position events arrive roughly once per second. Interpolate only between
+  // samples and use one deadline for the next cue, never a polling loop.
+  let sample = state.player.position,
+    sampledAt = performance.now();
+  let trackId = state.player.track?.videoId,
+    running = state.player.status === "playing";
+  let cueTimer = 0;
+  function clock() {
+    return sample + (running ? (performance.now() - sampledAt) / 1000 : 0);
+  }
+  function onPlayer() {
+    const p = state.player;
+    const playing = p.status === "playing";
+    if (p.track?.videoId !== trackId || p.position !== lastReported) {
+      sample = p.position;
+      sampledAt = performance.now();
+    } else if (running !== playing) {
+      // A pause event may still contain the preceding whole-second sample.
+      sample = clock();
+      sampledAt = performance.now();
+    }
+    trackId = p.track?.videoId;
+    lastReported = p.position;
+    running = playing;
+    sync();
+  }
+  let lastReported = sample;
   let frame = 0;
   function cancel() {
     cancelAnimationFrame(frame);
@@ -107,10 +134,7 @@ export function lyricsPanel(signal: AbortSignal) {
       return;
     }
     const start = performance.now();
-    const duration = Math.max(
-      100,
-      Math.min(320, ((times[active + 1] ?? Infinity) - state.player.position) * 750),
-    );
+    const duration = Math.max(100, Math.min(240, ((times[active + 1] ?? Infinity) - clock()) * 650));
     function move(now: number) {
       const t = Math.max(0, Math.min(1, (now - start) / duration));
       body.scrollTop = from + delta * (1 - (1 - t) ** 3);
@@ -131,13 +155,20 @@ export function lyricsPanel(signal: AbortSignal) {
     }
   }
   function sync() {
-    if (!times.length || signal.aborted || state.player.track?.videoId !== id) return;
+    clearTimeout(cueTimer);
+    if (!times.length || signal.aborted || document.hidden || state.player.track?.videoId !== id) return;
+    // At 120 ms a 240 ms ease-out is 87.5% complete.
+    const lead = running && prefs.lyricsEffects && prefs.theme.motion && !reduced.matches ? 0.12 : 0;
+    const position = clock() + lead;
     let lo = 0,
       hi = times.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (times[mid] <= state.player.position) lo = mid + 1;
+      if (times[mid] <= position) lo = mid + 1;
       else hi = mid;
+    }
+    if (running && lo < times.length) {
+      cueTimer = window.setTimeout(sync, Math.ceil((times[lo] - position) * 1000));
     }
     if (active === lo - 1) return;
     const initial = active < 0;
@@ -168,7 +199,9 @@ export function lyricsPanel(signal: AbortSignal) {
       follow.click();
     }
   };
-  const stop = watch(["player"], sync);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  document.addEventListener("visibilitychange", sync, { signal });
+  const stop = watch(["player"], onPlayer);
   const observer = new ResizeObserver(() => {
     if (follow.hidden) center(false);
   });
@@ -177,6 +210,7 @@ export function lyricsPanel(signal: AbortSignal) {
     "abort",
     () => {
       cancel();
+      clearTimeout(cueTimer);
       stop();
       observer.disconnect();
     },
@@ -241,6 +275,7 @@ export function lyricsPanel(signal: AbortSignal) {
   async function load() {
     original = undefined;
     approximate.hidden = true;
+    clearTimeout(cueTimer);
     const token = ++revision;
     cancel();
     times = [];
