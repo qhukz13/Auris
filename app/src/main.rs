@@ -45,6 +45,12 @@ fn main() {
         // SAFETY: single-threaded at this point (before any runtime or GTK starts).
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
     }
+    // The UI's script is small, so the interpreter keeps up; without the JIT the web
+    // process uses ~8 MB less (BENCHMARKS.md). Inherited by WebKit's child processes.
+    if std::env::var_os("JSC_useJIT").is_none() {
+        // SAFETY: as above.
+        unsafe { std::env::set_var("JSC_useJIT", "0") };
+    }
 
     limit_malloc_arenas();
 

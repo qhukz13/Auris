@@ -110,9 +110,9 @@ the UI by setting `location.hash` (`app/src/main.rs`, `bench_navigate`).
 
 ## Performance rules
 
-The budget is **≤ 200 MB PSS for the whole process tree while playing**. Today: ~190 MB idle and
-~207 MB playing with the window open, ~62 MB playing in the tray. WebKit's helper processes alone
-take ~110 MB, so the UI has almost no headroom, and the UI is the part that can grow. See `BENCHMARKS.md` for the numbers
+The budget is **≤ 200 MB PSS for the whole process tree while playing**. Today: ~218 MB idle and
+~230–243 MB playing with the window open (already over: WebKit's floor), ~70 MB playing in the
+tray. WebKit's helper processes alone take ~130 MB, so the UI has almost no headroom, and the UI is the part that can grow. See `BENCHMARKS.md` for the numbers
 and the method. Specifically:
 - Ship small. The current UI is about 25 KB JS + 9 KB CSS. A framework must justify itself in the
   measurements (Svelte/Solid-sized, not React-sized).
@@ -123,7 +123,7 @@ and the method. Specifically:
   the CPU in places.
 - Long lists: keep the DOM bounded. Pages already arrive in continuation chunks; don't keep
   thousands of rows rendered.
-- Closing the window destroys the WebView (that's how tray mode stays ~80 MB). The UI must rebuild
+- Closing the window destroys the WebView (that's how tray mode stays ~70 MB). The UI must rebuild
   everything from `snapshot()` plus events on each open, holding no state that only lives in the page.
 
 **Check after every significant UI change** (release build, ~8 min):
