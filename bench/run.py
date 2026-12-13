@@ -16,6 +16,9 @@ and audio to the PipeWire/Pulse null sink `auris_null` (created if missing). Sig
 runs copy your stored session file into the temp dir (it never leaves your machine and
 the temp dir is deleted afterwards); benchmark plays are not reported to YouTube.
 
+Run benchmarks alone: PSS splits shared pages among every process mapping them, so another
+Auris or WebKitGTK app (or a second benchmark) running at the same time lowers the figures.
+
 --cold evicts the binary and every library it maps from the page cache before each run
 (posix_fadvise DONTNEED; no root needed). Pages still mapped by another running process
 (e.g. another WebKitGTK app) cannot be evicted, so close those for a true cold start.

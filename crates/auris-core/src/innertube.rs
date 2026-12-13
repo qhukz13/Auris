@@ -191,6 +191,13 @@ impl Api {
         self.absorb_cookies(&resp);
         let status = resp.status();
         if !status.is_success() {
+            // Google answers malformed or revoked cookies with 400/401 here. Tell that apart
+            // from a server problem: if the same page loads without the session, it's the session.
+            if matches!(status.as_u16(), 400 | 401) && self.is_signed_in() && self.site_ok_anonymously().await {
+                tracing::warn!("site rejects the stored session ({status})");
+                self.expire_session();
+                return Err(Error::SessionExpired);
+            }
             return Err(Error::Network(format!("site returned {status}")));
         }
         let page = resp.text().await?;
@@ -207,6 +214,11 @@ impl Api {
             }
         }
         Ok(cfg)
+    }
+
+    async fn site_ok_anonymously(&self) -> bool {
+        let req = self.inner.http.get(format!("{ORIGIN}/")).header("Cookie", "SOCS=CAI");
+        matches!(send_with_retry(req).await, Ok(r) if r.status().is_success())
     }
 
     fn expire_session(&self) {
