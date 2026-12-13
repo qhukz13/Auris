@@ -119,6 +119,8 @@ export interface StreamInfo {
 }
 
 export interface PlayerState {
+  sampleMs?: number;
+  sequence?: number;
   status: Status;
   track: Track | null;
   index: number | null;
@@ -171,5 +173,15 @@ export interface CmdError {
 
 export interface Lyrics {
   source: string | null;
-  lines: { start: number | null; text: string }[];
+  provider?: string;
+  resultId?: string;
+  fileOffset?: number;
+  alternative?: Lyrics["lines"];
+  instrumental?: boolean;
+  lines: {
+    start: number | null;
+    end?: number | null;
+    text: string;
+    words?: { start: number; text: string; end?: number | null }[];
+  }[];
 }

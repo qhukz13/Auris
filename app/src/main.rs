@@ -91,11 +91,28 @@ fn main() {
                 }
             });
             let (player, _task) = tauri::async_runtime::block_on(async {
-                player::spawn(api.clone(), resolver.clone(), engine, ev_rx, saved, save, player::Config { report_plays, ..Default::default() })
+                player::spawn(
+                    api.clone(),
+                    resolver.clone(),
+                    engine,
+                    ev_rx,
+                    saved,
+                    save,
+                    player::Config {
+                        report_plays,
+                        ..Default::default()
+                    },
+                )
             });
 
             let sessions = session::Sessions::new(handle.clone(), api.clone(), store, backend);
-            app.manage(AppState { api: api.clone(), player: player.clone(), resolver: resolver.clone(), sessions, quitting: AtomicBool::new(false) });
+            app.manage(AppState {
+                api: api.clone(),
+                player: player.clone(),
+                resolver: resolver.clone(),
+                sessions,
+                quitting: AtomicBool::new(false),
+            });
 
             forward_events(&handle, &player);
             session::start(&handle);
@@ -114,13 +131,30 @@ fn main() {
             });
 
             if let Some(v) = bench_play.clone() {
-                player.send(player::Command::PlayWatch(auris_core::model::WatchTarget { video_id: Some(v), playlist_id: None, params: None }));
+                player.send(player::Command::PlayWatch(auris_core::model::WatchTarget {
+                    video_id: Some(v),
+                    playlist_id: None,
+                    params: None,
+                }));
             }
             if !hidden {
                 show_main(&handle);
             }
             if let Some(secs) = std::env::var("AURIS_BENCH_NAV").ok().and_then(|v| v.parse::<f64>().ok()) {
                 bench_navigate(&handle, secs);
+            }
+            if timing::enabled() && std::env::var_os("AURIS_BENCH_LYRICS").is_some() && !hidden {
+                let app = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+                    if let Some(window) = app.get_webview_window(MAIN) {
+                        let _ = window.eval("window.aurisCueTrace=[];location.hash='/now'");
+                        for _ in 0..12 {
+                            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                            let _ = window.eval_with_callback("JSON.stringify(window.aurisCueTrace?.splice(0))", |json| eprintln!("CUES {json}"));
+                        }
+                    }
+                });
             }
             timing::mark("setup");
             Ok(())
@@ -136,7 +170,11 @@ fn main() {
                 }
             }
             // Closing the window frees the WebView; hand the memory back.
-            RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == MAIN => memory::trim_soon(),
+            RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::Destroyed,
+                ..
+            } if label == MAIN => memory::trim_soon(),
             RunEvent::Exit => {
                 let st = app.state::<AppState>();
                 st.player.send(player::Command::Shutdown);
@@ -178,8 +216,16 @@ pub fn show_main(app: &AppHandle) {
 /// URL, so it needs no UI code.
 fn bench_navigate(app: &AppHandle, secs: f64) {
     const ROUTES: &[&str] = &[
-        "/explore", "/library/liked", "/search?q=jazz", "/browse/UC9ouIc5bVUPVzZ0X_JETPEA", "/browse/MPREb_U5udnReW3qL",
-        "/library/playlists", "/library/history", "/search?q=rock", "/browse/VLLM", "/home",
+        "/explore",
+        "/library/liked",
+        "/search?q=jazz",
+        "/browse/UC9ouIc5bVUPVzZ0X_JETPEA",
+        "/browse/MPREb_U5udnReW3qL",
+        "/library/playlists",
+        "/library/history",
+        "/search?q=rock",
+        "/browse/VLLM",
+        "/home",
     ];
     let app = app.clone();
     tauri::async_runtime::spawn(async move {

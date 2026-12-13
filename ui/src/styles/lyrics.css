@@ -266,3 +266,36 @@
     transform: translateY(0);
   }
 }
+.verse .line {
+  white-space: pre-line;
+}
+.verse .line[aria-current="true"] {
+  transition: none;
+  opacity: 1;
+  filter: none;
+}
+.verse.interlude .line[data-distance="0"] {
+  opacity: 0.48;
+}
+.verse.interlude .line:before {
+  display: none;
+}
+.verse .line .sung {
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+.lyrics .timing {
+  font-variant-numeric: tabular-nums;
+}
+.timing button {
+  min-width: 24px;
+  min-height: 28px;
+}
+.lyrics select {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px;
+}

@@ -298,6 +298,13 @@ export function settings(category = "general") {
       pane.append(
         h("h3", { text: "Now Playing" }),
         line(
+          "Prefer lyrics from",
+          select(["YouTube Music", "LRCLIB"], prefs.lyricsFirst, "Prefer lyrics from", (v) => {
+            prefs.lyricsFirst = v;
+            save();
+          }),
+        ),
+        line(
           "Default view",
           select(["Synced", "Lyrics focus", "Minimal"], prefs.lyricsLayout, "Default view", (v) => {
             prefs.lyricsLayout = v;

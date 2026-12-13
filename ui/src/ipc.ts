@@ -32,7 +32,8 @@ export const api = {
   explore: () => invoke<Page>("explore"),
   library: (section: LibrarySection) => invoke<Page>("library", { section }),
   browse: (browseId: string, params?: string) => invoke<Page>("browse", { browseId, params }),
-  lyrics: (videoId: string) => invoke<import("./types").Lyrics | null>("lyrics", { videoId }),
+  lyrics: (videoId: string, provider: string) =>
+    invoke<import("./types").Lyrics | null>("lyrics", { videoId, provider }),
   search: (query: string, params?: string) => invoke<Page>("search", { query, params }),
   continuation: (token: string, kind: ContinuationKind) => invoke<Page>("continuation", { token, kind }),
 
@@ -50,9 +51,11 @@ export const api = {
 
   // library edits (signed in)
   rateSong: (videoId: string, status: LikeStatus) => invoke<void>("rate_song", { videoId, status }),
-  ratePlaylist: (playlistId: string, status: LikeStatus) => invoke<void>("rate_playlist", { playlistId, status }),
+  ratePlaylist: (playlistId: string, status: LikeStatus) =>
+    invoke<void>("rate_playlist", { playlistId, status }),
   libraryToggle: (token: string) => invoke<void>("library_toggle", { token }),
-  playlistAdd: (playlistId: string, videoIds: string[]) => invoke<void>("playlist_add", { playlistId, videoIds }),
+  playlistAdd: (playlistId: string, videoIds: string[]) =>
+    invoke<void>("playlist_add", { playlistId, videoIds }),
   playlistRemove: (playlistId: string, videoId: string, setVideoId: string) =>
     invoke<void>("playlist_remove", { playlistId, videoId, setVideoId }),
   playlistCreate: (title: string, privacy: Privacy, videoIds: string[], description?: string) =>
@@ -62,8 +65,10 @@ export const api = {
 
 export const events = {
   /** Status, position (about once a second while playing), track, volume, errors. */
-  onPlayerState: (f: (s: PlayerState) => void): Promise<UnlistenFn> => listen<PlayerState>("player-state", (e) => f(e.payload)),
+  onPlayerState: (f: (s: PlayerState) => void): Promise<UnlistenFn> =>
+    listen<PlayerState>("player-state", (e) => f(e.payload)),
   /** The whole queue, whenever it changes. */
   onQueue: (f: (q: Queue) => void): Promise<UnlistenFn> => listen<Queue>("queue", (e) => f(e.payload)),
-  onSession: (f: (s: SessionInfo) => void): Promise<UnlistenFn> => listen<SessionInfo>("session", (e) => f(e.payload)),
+  onSession: (f: (s: SessionInfo) => void): Promise<UnlistenFn> =>
+    listen<SessionInfo>("session", (e) => f(e.payload)),
 };

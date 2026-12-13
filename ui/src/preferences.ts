@@ -46,6 +46,7 @@ export const defaults = {
   stream: false,
   lyricsLayout: "Synced",
   lyricsEffects: true,
+  lyricsFirst: "YouTube Music",
   lyricsSize: "Standard",
 };
 const key = "auris.ui.1";

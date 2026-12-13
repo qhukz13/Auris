@@ -15,12 +15,28 @@ const listeners = new Map<Key, Set<Listener>>();
 
 export const state: AppState = {
   session: { status: "signedOut", account: null, storage: null },
-  player: { status: "idle", track: null, index: null, position: 0, duration: null, volume: 0.8, repeat: "off", stream: null, error: null },
+  player: {
+    status: "idle",
+    track: null,
+    index: null,
+    position: 0,
+    duration: null,
+    volume: 0.8,
+    repeat: "off",
+    stream: null,
+    error: null,
+  },
   queue: { tracks: [], current: null, repeat: "off", version: 0 },
   queueOpen: false,
 };
 
 export function set<K extends Key>(key: K, value: AppState[K]) {
+  if (
+    key === "player" &&
+    (value as PlayerState).sequence != null &&
+    (value as PlayerState).sequence! <= (state.player.sequence ?? -1)
+  )
+    return;
   state[key] = value;
   listeners.get(key)?.forEach((f) => f(state));
 }

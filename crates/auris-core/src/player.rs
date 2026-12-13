@@ -86,6 +86,8 @@ pub struct PlayerError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerState {
+    pub sample_ms: u64,
+    pub sequence: u64,
     pub status: Status,
     pub track: Option<Track>,
     pub index: Option<usize>,
@@ -100,6 +102,8 @@ pub struct PlayerState {
 impl Default for PlayerState {
     fn default() -> Self {
         PlayerState {
+            sample_ms: 0,
+            sequence: 0,
             status: Status::Idle,
             track: None,
             index: None,
@@ -463,6 +467,7 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
     fn seek(&mut self, secs: f64) {
         let secs = secs.max(0.0);
         self.st.position = secs;
+        self.st.sample_ms = sample_ms();
         if let Some(t) = self.tracker.as_mut() {
             t.seeked(secs);
         }
@@ -566,7 +571,11 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
                         if let Some(d) = stream.duration_secs {
                             self.st.duration = Some(f64::from(d));
                         }
-                        self.tracker = stream.tracking.clone().filter(|_| self.config.report_plays).map(|t| Tracker::new(t, start, self.api.epoch()));
+                        self.tracker = stream
+                            .tracking
+                            .clone()
+                            .filter(|_| self.config.report_plays)
+                            .map(|t| Tracker::new(t, start, self.api.epoch()));
                         self.engine.load(&stream.url, start, autoplay, generation);
                         self.loaded = true;
                         if !autoplay {
@@ -656,6 +665,12 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
         if e.token != self.generation || !self.loaded {
             return;
         }
+        if matches!(
+            &e.kind,
+            EngineEventKind::Playing | EngineEventKind::Paused | EngineEventKind::Buffering(_)
+        ) {
+            self.measure_position();
+        }
         match e.kind {
             EngineEventKind::Playing => {
                 self.st.status = Status::Playing;
@@ -702,11 +717,16 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
 
     // ---- periodic ------------------------------------------------------------------------
 
+    fn measure_position(&mut self) {
+        if let Some(position) = self.engine.position() {
+            self.st.position = position;
+            self.st.sample_ms = sample_ms();
+        }
+    }
+
     fn tick(&mut self) {
         if self.loaded && matches!(self.st.status, Status::Playing | Status::Buffering) {
-            if let Some(p) = self.engine.position() {
-                self.st.position = p;
-            }
+            self.measure_position();
             if let Some(t) = self.tracker.as_mut() {
                 t.tick(&self.api, self.st.position);
             }
@@ -766,6 +786,7 @@ impl<E: AudioEngine, R: StreamSource> Ctl<E, R> {
         self.st.repeat = self.queue.repeat;
         self.state_tx.send_if_modified(|s| {
             if *s != self.st {
+                self.st.sequence = s.sequence.wrapping_add(1);
                 *s = self.st.clone();
                 true
             } else {
@@ -952,4 +973,11 @@ fn cpn() -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut rng = fastrand::Rng::new();
     (0..16).map(|_| ALPHABET[rng.usize(..64)] as char).collect()
+}
+
+fn sample_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
