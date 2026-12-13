@@ -108,27 +108,73 @@ pub async fn timed_lyrics(id: &str) -> Option<serde_json::Value> {
             .timeout(Duration::from_secs(5))
             .redirect(reqwest::redirect::Policy::none())
             .pool_idle_timeout(Duration::from_secs(30))
-            .build().ok()?;
+            .build()
+            .ok()?;
         let _ = CLIENT.set(client);
     }
     let version = "8.30.54";
-    CLIENT.get()?.post("https://music.youtube.com/youtubei/v1/browse")
-        .header("User-Agent", format!("com.google.android.apps.youtube.music/{version} (Linux; U; Android 14) gzip"))
+    CLIENT
+        .get()?
+        .post("https://music.youtube.com/youtubei/v1/browse")
+        .header(
+            "User-Agent",
+            format!("com.google.android.apps.youtube.music/{version} (Linux; U; Android 14) gzip"),
+        )
         .json(&serde_json::json!({
             "context": {"client": {"clientName":"ANDROID_MUSIC", "clientVersion":version, "androidSdkVersion":34}},
             "browseId":id
         }))
-        .send().await.ok()?.error_for_status().ok()?.json().await.ok()
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .await
+        .ok()
 }
 
 /// Only public track metadata goes to LRCLIB. Never use the session client here.
 pub async fn lrclib(title: &str, artist: &str) -> Option<serde_json::Value> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .redirect(reqwest::redirect::Policy::none())
-        .user_agent("Auris/0.1.0 (https://github.com/qhukz13/Auris)")
-        .build().ok()?;
-    client.get("https://lrclib.net/api/search")
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    static BACKOFF: Mutex<Option<Instant>> = Mutex::new(None);
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    if BACKOFF.lock().ok()?.is_some_and(|until| until > Instant::now()) {
+        return None;
+    }
+    if CLIENT.get().is_none() {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent("Auris/0.1.0 (https://github.com/qhukz13/Auris)")
+            .build()
+            .ok()?;
+        let _ = CLIENT.set(client);
+    }
+    let mut response = CLIENT
+        .get()?
+        .get("https://lrclib.net/api/search")
         .query(&[("track_name", title), ("artist_name", artist)])
-        .send().await.ok()?.error_for_status().ok()?.json().await.ok()
+        .send()
+        .await
+        .ok()?;
+    if response.status().as_u16() == 429 {
+        let delay = response
+            .headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok()?.parse::<u32>().ok())
+            .unwrap_or(120);
+        *BACKOFF.lock().ok()? = Some(Instant::now() + Duration::from_secs(delay.max(60) as u64));
+        return None;
+    }
+    response.error_for_status_ref().ok()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if bytes.len() + chunk.len() > 4 * 1024 * 1024 {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).ok()
 }

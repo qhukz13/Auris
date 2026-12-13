@@ -16,6 +16,8 @@ tauri-plugin-single-instance = "2"
 souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml_ng = "=0.10.0"
+icu_normalizer = "=2.4.0"
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
