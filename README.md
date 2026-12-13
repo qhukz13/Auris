@@ -12,6 +12,10 @@ Version **0.1.0** is the first working version with the Auris Refined interface.
 - **Manage your library** with liked songs, saved albums, artists and playlists. Create playlists and add or remove tracks.
 - **Plan what plays next** with the two buttons beside each song's duration. Drag tracks to reorder the queue, start song radio or switch to the full Now Playing view.
 - **Follow lyrics** by clicking the player artwork. Synced centers the current line when timestamps are available. Choose Lyrics focus or Minimal under Settings → Appearance.
+  - Auto tries your local file, then YouTube Music. When timing is missing it sends title and primary artist to LRCLIB over a separate connection. Select YouTube Music to stay on that source for a track. Appearance can prefer LRCLIB.
+  - If vocals and focus disagree, try **LRCLIB (LRC)** for independent line times or **LRCLIB** for word timing where available. Use **−** for 100 ms earlier, **+** for 100 ms later, or click the value to reset. Auris remembers the source for that video and corrections for that result.
+  - Click a timed line to seek. Scroll to read ahead, then choose **Return to live line**. Plain lyrics scroll manually. **Open LRC** accepts a local file up to 128 KiB.
+  - [Sources and coverage](LYRICS_PROVIDERS.md) · [Timing diagnostics](LYRICS_DIAGNOSTICS.md) · [Performance](LYRICS_BENCHMARKS.md) · [Implementation research](LYRICS_RESEARCH.md)
 - **Make the layout yours** with resizable side panels, a compact sidebar, custom shortcuts, four theme presets and editable keyboard bindings.
 - **Listen in the background** with tray controls and MPRIS media keys. Auris restores the queue, playback position, volume and repeat mode when you reopen it.
 

@@ -124,3 +124,7 @@ built yet. These are the seams it will use, which exist today:
 `libwebkit2gtk41-devel gstreamer1-devel gst-plugins-base1-devel` (these pull gtk+3-devel and
 libsoup3-devel), plus Rust and Node for the UI build. Runtime: the matching non-devel packages, which
 are already installed.
+
+## Lyrics
+
+The lazy Now Playing module consumes the existing player-state stream. Rust supplies ordered, timestamped GStreamer samples and provider-neutral lyric intervals. Provider networking and validation live in app/src/lyrics.rs and auris-core pages. The view owns a small session cache, recording preferences and a monotonic projection of the native clock. No lyrics worker is required in the tray. See [timing](LYRICS_DIAGNOSTICS.md), [providers](LYRICS_PROVIDERS.md) and [component selection](LYRICS_RESEARCH.md).
