@@ -1,3 +1,4 @@
+import { playlistCover } from "./cover";
 import { h, icon } from "../dom";
 import { I } from "../icons";
 import { thumb } from "../format";
@@ -15,19 +16,7 @@ export function tool(path: string, title: string, click: () => void) {
 export function art(images: Thumbnail[] | undefined, width: number, cls = "art", playlist?: string) {
   function fallback() {
     if (!playlist) return h("span", { class: cls + " fallback" }, icon(I.lists));
-    const initials = playlist
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((word) => Array.from(word)[0])
-      .join("")
-      .toLocaleUpperCase();
-    return h(
-      "span",
-      { class: cls + " fallback monogram", attrs: { "aria-hidden": "true" } },
-      h("span", { text: initials }),
-      icon(I.lists),
-    );
+    return playlistCover(playlist, cls);
   }
   const src = thumb(images, width);
   return src

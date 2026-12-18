@@ -1,7 +1,8 @@
 import { h, icon } from "../dom";
 import { I } from "../icons";
 import { api } from "../ipc";
-import { names } from "../format";
+import { enqueueButtons } from "./queue";
+import { names, toTrack } from "../format";
 import { current, go, searchPath } from "../router";
 import { prefs } from "../preferences";
 import { art, pair } from "./controls";
@@ -66,12 +67,14 @@ export function topSearch() {
               const id = it.browseId || it.videoId || it.playlistId;
               if (!id || seen.has(id)) continue;
               seen.add(id);
+              const result = choice(
+                () => open(it),
+                art(it.thumbnails, 36, "art", it.kind === "playlist" ? it.title : undefined),
+                pair(it.title, names(it.artists) || it.subtitle || it.kind),
+              );
+              const track = toTrack(it);
               preview.append(
-                choice(
-                  () => open(it),
-                  art(it.thumbnails, 36),
-                  pair(it.title, names(it.artists) || it.subtitle || it.kind),
-                ),
+                track ? h("div", { class: "preview-track" }, result, enqueueButtons(track)) : result,
               );
               if (seen.size === 5) break;
             }
@@ -119,8 +122,11 @@ export function topSearch() {
     }
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     if (preview.hidden) show();
-    const items = [field, ...preview.querySelectorAll("button")];
-    const index = items.indexOf(document.activeElement as HTMLInputElement);
+    const items = [field, ...preview.querySelectorAll<HTMLButtonElement>(".preview-result")];
+    const active = document.activeElement;
+    const index = items.indexOf(
+      (active?.closest(".preview-track")?.querySelector(".preview-result") ?? active) as HTMLInputElement,
+    );
     e.preventDefault();
     items[(index + (e.key === "ArrowUp" ? -1 : 1) + items.length) % items.length].focus();
   };

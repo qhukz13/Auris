@@ -117,10 +117,22 @@ export async function nowPlaying(signal: AbortSignal) {
     stage,
   );
 }
-function entries(full: boolean, offset = 0) {
+export function enqueueButtons(track: Track) {
+  const enqueue = (next: boolean) =>
+    attempt(api.enqueue([track], next), next ? "Playing next" : "Added to queue");
+  return h(
+    "div",
+    { class: "queue-actions" },
+    tool(I.playNext, "Play next", () => enqueue(true)),
+    tool(I.addQueue, "Add to queue", () => enqueue(false)),
+  );
+}
+
+function entries(full: boolean, offset?: number) {
   const q = state.queue,
-    first = (q.current ?? -1) + 1,
-    height = full ? 60 : 30;
+    currentIndex = q.current ?? -1,
+    height = 100;
+  const start = offset ?? Math.max(0, Math.floor(currentIndex / height) * height);
   const list = h("div", { class: "queue-items" });
   const jump = (i: number) => {
     const next = entries(full, i);
@@ -128,23 +140,17 @@ function entries(full: boolean, offset = 0) {
     next.scrollIntoView({ block: "start" });
     next.querySelector<HTMLButtonElement>(".queue-item button")?.focus({ preventScroll: true });
   };
-  if (offset) list.append(button("Previous tracks", () => jump(Math.max(0, offset - height))));
-  if (full && q.current !== null && !offset) {
-    const t = q.tracks[q.current];
-    if (t)
-      list.append(
-        h("h3", { text: "Playing now" }),
-        h("div", { class: "flex" }, art(t.thumbnails, 48), pair(t.title, names(t.artists))),
-      );
-  }
   list.append(
     h(
       "div",
       { class: "between" },
       h(
         "h3",
-        { text: "Up next" },
-        h("small", { class: "queue-count", text: String(Math.max(0, q.tracks.length - first)) }),
+        { text: full ? "Tracks" : "Play queue" },
+        h("small", {
+          class: "queue-count",
+          text: currentIndex < 0 ? String(q.tracks.length) : currentIndex + 1 + " / " + q.tracks.length,
+        }),
       ),
       full
         ? button("Clear queue", () => {
@@ -153,12 +159,13 @@ function entries(full: boolean, offset = 0) {
         : tool(I.queue, "Manage queue", () => go("/queue")),
     ),
   );
-  if (first >= q.tracks.length) list.append(h("p", { class: "empty", text: "Nothing queued" }));
+  if (start) list.append(button("Previous tracks", () => jump(Math.max(0, start - height)), "link"));
+  if (!q.tracks.length) list.append(h("p", { class: "empty", text: "Nothing queued" }));
   const move = (a: number, b: number) => {
     if (q.version === state.queue.version) attempt(api.queueMove(a, b));
   };
-  q.tracks.slice(first + offset, first + offset + height).forEach((t, n) => {
-    const i = n + first + offset;
+  q.tracks.slice(start, start + height).forEach((t, n) => {
+    const i = n + start;
     const row = h(
       "div",
       { class: "queue-item" },
@@ -171,9 +178,13 @@ function entries(full: boolean, offset = 0) {
       ),
       h("small", { text: t.durationSecs ? time(t.durationSecs) : "" }),
     );
+    if (i === currentIndex) row.setAttribute("aria-current", "true");
+    if (i < currentIndex) row.classList.add("played");
     const more = options(row, () => {
       const items: Action[] = [];
-      if (i > first) items.push(["Play next", () => move(i, first)], ["Move up", () => move(i, i - 1)]);
+      if (i !== currentIndex && i !== currentIndex + 1)
+        items.push(["Play next", () => move(i, i < currentIndex ? currentIndex : currentIndex + 1)]);
+      if (i > 0) items.push(["Move up", () => move(i, i - 1)]);
       if (i + 1 < q.tracks.length) items.push(["Move down", () => move(i, i + 1)]);
       items.push(
         [
@@ -190,8 +201,18 @@ function entries(full: boolean, offset = 0) {
     reorder(row, "queue-" + q.version, i, move);
     list.append(row);
   });
-  if (first + offset + height < q.tracks.length)
-    list.append(button("Next tracks", () => jump(offset + height), "link"));
+  if (start + height < q.tracks.length)
+    list.append(button("Next tracks", () => jump(start + height), "link"));
+  if (offset === undefined && currentIndex > 0)
+    requestAnimationFrame(() => {
+      const active = list.querySelector<HTMLElement>('[aria-current="true"]');
+      if (!active?.isConnected) return;
+      const viewport = active.closest(".queue, main");
+      if (!viewport) return;
+      const bounds = viewport.getBoundingClientRect(),
+        row = active.getBoundingClientRect();
+      if (row.bottom > bounds.bottom || row.top < bounds.top + 44) active.scrollIntoView({ block: "center" });
+    });
   return list;
 }
 export function queueView() {

@@ -317,7 +317,7 @@ async function library(section?: string) {
   const key = section as LibrarySection;
   const nav = h(
     "div",
-    { class: "flex wrap filters" },
+    { class: "flex wrap filters library-tabs" },
     Object.entries(libraries).map(([id, name]) =>
       h("a", { class: "btn" + (id === key ? " selected" : ""), href: "#/library/" + id, text: name }),
     ),
@@ -344,6 +344,7 @@ async function library(section?: string) {
       renderPage(page, { continuationKind: "browse", local: "overview" }),
     );
   }
+  if (key === "playlists") nav.append(button("Create playlist", createPlaylist, "btn primary"));
   const p = await api.library(key);
   const tracks = ["liked", "history", "songs"].includes(key);
   if (key === "liked") {
@@ -355,7 +356,7 @@ async function library(section?: string) {
     "div",
     { class: "stack" },
     nav,
-    key === "playlists" && button("Create playlist", createPlaylist, "btn primary"),
+
     renderPage(p, { local: key, play: p.header.play, continuationKind: "browse" }),
   );
 }

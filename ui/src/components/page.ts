@@ -10,7 +10,7 @@ import type { ContinuationKind, Header, Item, Page, Section, WatchTarget } from 
 import { addToPlaylistDialog, pickTracks } from "./dialogs";
 import { button, options, tool, art, select, type Action } from "./controls";
 import { editShortcut, fromItem } from "./sidebar";
-import { trackActions } from "./queue";
+import { enqueueButtons, trackActions } from "./queue";
 
 export interface PageContext {
   continuationKind: ContinuationKind;
@@ -171,7 +171,7 @@ export function row(it: Item, ctx: PageContext = base, play = () => open(it), mo
   const more = options(el, () => actions(it, ctx, el));
   el.append(
     choose || "",
-    art(it.thumbnails, mode === "replay" ? 52 : 40),
+    art(it.thumbnails, mode === "replay" ? 52 : 40, "art", it.kind === "playlist" ? it.title : undefined),
     h(
       "div",
       { class: "pair grow" },
@@ -198,18 +198,8 @@ export function row(it: Item, ctx: PageContext = base, play = () => open(it), mo
       el.append(heart);
     }
     if (id && !choose) {
-      const enqueue = (next: boolean) => {
-        const track = toTrack(it);
-        if (track) attempt(api.enqueue([track], next), next ? "Playing next" : "Added to queue");
-      };
-      el.append(
-        h(
-          "div",
-          { class: "queue-actions" },
-          tool(I.playNext, "Play next", () => enqueue(true)),
-          tool(I.addQueue, "Add to queue", () => enqueue(false)),
-        ),
-      );
+      const track = toTrack(it);
+      if (track) el.append(enqueueButtons(track));
     }
     el.append(h("small", { text: it.durationSecs ? time(it.durationSecs) : "" }));
     if (!mode) el.append(more);
@@ -279,7 +269,9 @@ function header(hd: Header, page: Page, ctx: PageContext) {
   return h(
     "header",
     { class: "page-header" },
-    hd.thumbnails?.length ? art(hd.thumbnails, 172, "page-art") : null,
+    hd.thumbnails?.length || id?.startsWith("VL")
+      ? art(hd.thumbnails, 172, "page-art", id?.startsWith("VL") ? hd.title : undefined)
+      : null,
     h(
       "div",
       { class: "stack" },
