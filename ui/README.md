@@ -5,9 +5,10 @@ Auris uses framework-free TypeScript and CSS in Tauri 2 with WebKitGTK. The Rust
 ## Using the desktop client
 
 - **Home** opens with My Playlists, Listen Again, Recently Liked and one recommendation block. Use the playlist arrows to browse covers. Pin a playlist from its menu to bring it to the front. Settings → Layout controls section order, visibility, item counts and presentation.
-- **Search** previews up to five real results after a 350 ms typing pause. Use the arrow keys to select a result, Enter to open it and Escape to dismiss the preview. Enter in the field opens full results. Ctrl+K opens a separate local palette for navigation, recent searches and queued music.
+- **Search** previews up to five real results after a 350 ms typing pause. Use the arrow keys to select a result, Enter to open it and Escape to dismiss the preview. Enter in the field opens full results. Preview songs also have Play next and Add to queue actions. Ctrl+K opens a separate local palette for navigation, recent searches and queued music.
+- **Downloads** opens local tracks directly. Use a song menu to save permitted audio and the Downloads view to remove it. See [offline playback limits](../README.md#offline-listening).
 - **Tracks** have Play next and Add to queue buttons before the duration. Right-click for additional actions. Local filtering and sorting cover loaded entries. Some collection actions also apply only to loaded tracks.
-- **Up next** scrolls through 30 upcoming tracks per page in the sidebar and 60 in the expanded queue. Use Next tracks for the next page. Drag to reorder. Clearing the entire queue also stops playback.
+- **Play queue** retains earlier tracks in order. The highlighted row and position counter follow playback. Both views show up to 100 tracks per page with previous and next controls. Drag to reorder. Clearing the entire queue also stops playback.
 - **Personalization** includes editable shortcuts, resizable panels, keybindings and four theme presets. Preferences and pins are local to the desktop profile and shared across accounts. Theme JSON can be copied into or out of the editor.
 
 A detached Mini Player and several account and playback options require host support. See [backend requests](BACKEND_REQUESTS.md) for the exact gaps and current behavior.

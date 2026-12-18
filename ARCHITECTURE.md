@@ -128,3 +128,9 @@ are already installed.
 ## Lyrics
 
 The lazy Now Playing module consumes the existing player-state stream. Rust supplies ordered, timestamped GStreamer samples and provider-neutral lyric intervals. Provider networking and validation live in app/src/lyrics.rs and auris-core pages. The view owns a small session cache, recording preferences and a monotonic projection of the native clock. No lyrics worker is required in the tray. See [timing](LYRICS_DIAGNOSTICS.md), [providers](LYRICS_PROVIDERS.md) and [component selection](LYRICS_RESEARCH.md).
+
+## Downloads and queue history
+
+The main window can request download_track, downloads and remove_download. Rust validates video IDs and derives paths internally. A per-session directory separates saved audio between logins. Downloads use the existing resolver and a confirmed Premium session. The HTTP client streams the resolved audio directly to a private partial file. Successful completion requires the expected byte count, a flush and a session epoch check. Only metadata and completed files are used for listing. The application stores no signed playback URL or reporting data in the download record.
+
+The player-facing StreamSource checks the saved file length and resolves it to a local URI before trying a network stream. Downloads uses play_tracks with a finite queue to avoid radio lookups offline. Queue advancement changes the current index. The UI renders bounded pages of the original order, including played items.
