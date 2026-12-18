@@ -135,6 +135,18 @@
           "markdownDescription": "Enables the continuation command without any pre-configured scope."
         },
         {
+          "description": "Enables the download_track command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-download-track",
+          "markdownDescription": "Enables the download_track command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the downloads command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-downloads",
+          "markdownDescription": "Enables the downloads command without any pre-configured scope."
+        },
+        {
           "description": "Enables the enqueue command without any pre-configured scope.",
           "type": "string",
           "const": "allow-enqueue",
@@ -249,6 +261,12 @@
           "markdownDescription": "Enables the rate_song command without any pre-configured scope."
         },
         {
+          "description": "Enables the remove_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-download",
+          "markdownDescription": "Enables the remove_download command without any pre-configured scope."
+        },
+        {
           "description": "Enables the search command without any pre-configured scope.",
           "type": "string",
           "const": "allow-search",
@@ -301,6 +319,18 @@
           "type": "string",
           "const": "deny-continuation",
           "markdownDescription": "Denies the continuation command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the download_track command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-download-track",
+          "markdownDescription": "Denies the download_track command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the downloads command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-downloads",
+          "markdownDescription": "Denies the downloads command without any pre-configured scope."
         },
         {
           "description": "Denies the enqueue command without any pre-configured scope.",
@@ -415,6 +445,12 @@
           "type": "string",
           "const": "deny-rate-song",
           "markdownDescription": "Denies the rate_song command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-download",
+          "markdownDescription": "Denies the remove_download command without any pre-configured scope."
         },
         {
           "description": "Denies the search command without any pre-configured scope.",

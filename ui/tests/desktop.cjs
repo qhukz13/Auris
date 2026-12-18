@@ -31,6 +31,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
         "Midnight",
       ].map((title, i) => ({ kind: "playlist", title, subtitle: "Playlist", browseId: "VL" + i }));
       window.calls = [];
+      let downloads = [];
       window.__TAURI_INTERNALS__ = {
         transformCallback: (f) => (window.fns ??= []).push(f),
         invoke: async (cmd, args) => {
@@ -43,6 +44,19 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
               queue: { tracks, current: 1, version: 2 },
               session: { status: "signedIn" },
             };
+          if (cmd === "download_track") {
+            downloads = [args.track];
+            return;
+          }
+          if (cmd === "downloads") return downloads;
+          if (cmd === "remove_download") {
+            downloads = [];
+            return;
+          }
+          if (cmd === "play_tracks") {
+            window.local = args;
+            return;
+          }
           if (cmd === "library") return { sections: [{ items, layout: "grid" }] };
           if (cmd === "search")
             return {
@@ -86,7 +100,17 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
     await page.evaluate(() => (location.hash = "/queue"));
     await page.locator(".queue-page").waitFor();
     assert.equal(await page.locator(".queue-page .played").count(), 2);
-    console.log("Queue, search and playlist covers passed");
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.locator(".queue-page .queue-item").first().click({ button: "right" });
+    await page.getByText("Download for offline listening", { exact: true }).click();
+    await page.getByText("Saved to Downloads", { exact: false }).waitFor();
+    await page.evaluate(() => (location.hash = "/library/downloads"));
+    await page.locator("main .row").first().click();
+    assert.equal(await page.evaluate(() => window.local.tracks[0].title), "Track 0");
+    await page.locator("main .row").first().click({ button: "right" });
+    await page.getByText("Remove download", { exact: true }).click();
+    await page.getByText("Your saved music will appear here.", { exact: false }).waitFor();
+    console.log("Queue, search, playlist covers and offline library passed");
   } finally {
     await b.close();
   }

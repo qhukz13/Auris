@@ -4,8 +4,8 @@ import { I } from "../icons";
 import { names, time } from "../format";
 import { browsePath, current, go } from "../router";
 import { state, watch, set } from "../store";
-import { attempt } from "../toast";
-import { prefs, save } from "../preferences";
+import { attempt, toast, showError } from "../toast";
+import { prefs, save, refresh } from "../preferences";
 import { art, button, options, pair, reorder, tool, type Action } from "./controls";
 import { editShortcut } from "./sidebar";
 import { addToPlaylistDialog } from "./dialogs";
@@ -27,12 +27,55 @@ export function togglePanel() {
   save();
   set("queueOpen", prefs.queue);
 }
-export function trackActions(t: Track): Action[] {
+const pending = new Set<string>();
+async function download(t: Track) {
+  if (pending.has(t.videoId)) return;
+  if (
+    !confirm(
+      "Save “" +
+        t.title +
+        "” on this device? Only download music you have permission to save. Offline playback needs this signed-in session.",
+    )
+  )
+    return;
+  pending.add(t.videoId);
+  toast("Downloading “" + t.title + "”…");
+  try {
+    await api.download(t);
+    toast("Saved to Downloads · " + t.title);
+    if (current().arg === "downloads") refresh();
+  } catch (e) {
+    showError(e);
+  } finally {
+    pending.delete(t.videoId);
+  }
+}
+export function trackActions(t: Track, saved = false): Action[] {
   const list: Action[] = [
     ["Play next", () => attempt(api.enqueue([t], true), "Playing next")],
     ["Add to queue", () => attempt(api.enqueue([t], false), "Added to queue")],
     ["Start song radio", () => attempt(api.play({ videoId: t.videoId }))],
   ];
+  if (saved)
+    list.push([
+      "Remove download",
+      async () => {
+        if (!confirm("Remove “" + t.title + "” from this device? Your online library will stay unchanged."))
+          return;
+        try {
+          await api.removeDownload(t.videoId);
+          refresh();
+          toast("Download removed");
+        } catch (e) {
+          showError(e);
+        }
+      },
+    ]);
+  else if (state.session.status === "signedIn")
+    list.push([
+      pending.has(t.videoId) ? "Downloading…" : "Download for offline listening",
+      () => download(t),
+    ]);
   list.push([
     "Pin song radio",
     () => editShortcut({ label: t.title + " radio", target: { videoId: t.videoId }, glyph: "Radio" }),

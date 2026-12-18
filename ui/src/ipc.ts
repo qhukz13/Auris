@@ -37,6 +37,10 @@ export const api = {
   search: (query: string, params?: string) => invoke<Page>("search", { query, params }),
   continuation: (token: string, kind: ContinuationKind) => invoke<Page>("continuation", { token, kind }),
 
+  downloads: () => invoke<Track[]>("downloads"),
+  download: (track: Track) => invoke<void>("download_track", { track }),
+  removeDownload: (videoId: string) => invoke<void>("remove_download", { videoId }),
+
   // playback
   play: (target: WatchTarget) => invoke<void>("play", { target }),
   playTracks: (tracks: Track[], start: number) => invoke<void>("play_tracks", { tracks, start }),

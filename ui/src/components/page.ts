@@ -34,7 +34,7 @@ function artistLink(name: string, id?: string) {
 function actions(it: Item, ctx: PageContext, el: HTMLElement): Action[] {
   const t = toTrack(it),
     signed = state.session.status === "signedIn";
-  const list: Action[] = t ? trackActions(t) : [];
+  const list: Action[] = t ? trackActions(t, ctx.local === "downloads") : [];
   if (it.browseId || it.playlistId || it.videoId)
     list.push(["Add to shortcuts", () => editShortcut(fromItem(it))]);
   if (it.kind === "playlist" && it.browseId) {
@@ -367,7 +367,9 @@ export function renderPage(page: Page, ctx: PageContext) {
   );
   if (listMode) {
     root.append(tools);
-    if (ctx.local !== "liked") {
+    if (ctx.local === "downloads") {
+      tools.append(h("small", { text: "On this device" }));
+    } else if (ctx.local !== "liked") {
       tools.append(
         tool(I.grid, "Grid", () => view("grid")),
         tool(I.queue, "List", () => view("list")),
@@ -455,7 +457,7 @@ export function renderPage(page: Page, ctx: PageContext) {
         end = offset + 100 - count;
       count += items.length;
       if (!items.length || start >= items.length || end <= 0) continue;
-      const mode = prefs.views[ctx.local || ""] || s.layout;
+      const mode = ctx.local === "downloads" ? "list" : prefs.views[ctx.local || ""] || s.layout;
       // Do not clone large track arrays on every filter or sort.
       let tracks: ReturnType<typeof playable> | undefined;
       const visible = items.slice(start, end);

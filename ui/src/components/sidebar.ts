@@ -169,6 +169,7 @@ export function sidebar() {
     ["Library", "/library", I.library],
     ["Playlists", "/library/playlists", I.lists],
     ["Liked Songs", "/library/liked", I.like],
+    ["Downloads", "/library/downloads", I.download],
   ];
   const nav = h(
     "nav",
@@ -208,11 +209,13 @@ export function sidebar() {
     const r = current();
     const index =
       r.name === "library"
-        ? r.arg === "liked"
-          ? 4
-          : r.arg === "playlists"
-            ? 3
-            : 2
+        ? r.arg === "downloads"
+          ? 5
+          : r.arg === "liked"
+            ? 4
+            : r.arg === "playlists"
+              ? 3
+              : 2
         : r.name === "search"
           ? 1
           : r.name === "home"

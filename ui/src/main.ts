@@ -108,6 +108,7 @@ function quick() {
       ["Liked Songs", "library/liked"],
       ["Now Playing", "now"],
       ["Queue", "queue"],
+      ["Downloads", "library/downloads"],
       ["Explore", "explore"],
       ["Shortcuts", "shortcuts"],
       ["Account", "account"],

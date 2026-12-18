@@ -39,6 +39,9 @@ type R<T> = Result<T, CmdError>;
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         get_snapshot,
+        downloads,
+        download_track,
+        remove_download,
         sign_in,
         sign_out,
         home,
@@ -147,6 +150,21 @@ async fn continuation(st: State<'_, AppState>, token: String, kind: Continuation
 }
 
 // ---- playback -----------------------------------------------------------------------------
+
+#[tauri::command]
+async fn downloads(st: State<'_, AppState>) -> R<Vec<Track>> {
+    Ok(st.resolver.downloads.list(&st.api)?)
+}
+
+#[tauri::command]
+async fn download_track(st: State<'_, AppState>, track: Track) -> R<()> {
+    Ok(st.resolver.downloads.save(&st.api, &st.resolver, track).await?)
+}
+
+#[tauri::command]
+async fn remove_download(st: State<'_, AppState>, video_id: String) -> R<()> {
+    Ok(st.resolver.downloads.remove(&st.api, &video_id).await?)
+}
 
 /// Play a song (with its radio), an album, a playlist or a mix.
 #[tauri::command]

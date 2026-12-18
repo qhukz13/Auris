@@ -19,6 +19,7 @@ const libraries = {
   albums: "Albums",
   artists: "Artists",
   history: "History",
+  downloads: "Downloads",
 };
 function personal() {
   return state.session.status === "signedIn";
@@ -314,7 +315,7 @@ function createPlaylist() {
 }
 async function library(section?: string) {
   if (!personal()) return account();
-  const key = section as LibrarySection;
+  const key = section as keyof typeof libraries;
   const nav = h(
     "div",
     { class: "flex wrap filters library-tabs" },
@@ -322,6 +323,35 @@ async function library(section?: string) {
       h("a", { class: "btn" + (id === key ? " selected" : ""), href: "#/library/" + id, text: name }),
     ),
   );
+  if (key === "downloads") {
+    const tracks = await api.downloads();
+    const page: Page = {
+      header: { title: "Downloads" },
+      sections: [
+        {
+          layout: "list",
+          items: tracks.map((t) => ({ ...t, kind: "song", subtitle: "Saved on this device" })),
+        },
+      ],
+    };
+    return h(
+      "div",
+      { class: "stack" },
+      nav,
+      tracks.length
+        ? renderPage(page, { local: "downloads", continuationKind: "browse" })
+        : h(
+            "div",
+            { class: "sheet stack" },
+            icon(I.download),
+            h("h1", { text: "Downloads" }),
+            h("p", {
+              text: "Choose Download for offline listening from a song’s menu. Your saved music will appear here.",
+            }),
+            button("Find music", () => go("/search"), "btn primary"),
+          ),
+    );
+  }
   if (!Object.hasOwn(libraries, key)) {
     const all = await Promise.allSettled(
       (["playlists", "albums", "artists", "songs"] as LibrarySection[]).map((k) => api.library(k)),

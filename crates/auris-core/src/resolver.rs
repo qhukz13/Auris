@@ -58,7 +58,12 @@ pub trait StreamSource: Send + Sync + 'static {
 
 impl StreamSource for Resolver {
     fn resolve(&self, video_id: &str) -> impl std::future::Future<Output = Result<Stream>> + Send {
-        Resolver::resolve(self, video_id)
+        async move {
+            if let Some(local) = self.downloads.local(&self.api, video_id) {
+                return Ok(local);
+            }
+            Resolver::resolve(self, video_id).await
+        }
     }
     fn invalidate(&self, video_id: &str) {
         Resolver::invalidate(self, video_id)
@@ -72,6 +77,7 @@ struct PlayerScript {
 }
 
 pub struct Resolver {
+    pub downloads: crate::downloads::Downloads,
     api: Api,
     solver: Solver,
     dir: PathBuf,
@@ -84,6 +90,7 @@ impl Resolver {
         let dir = paths.cache.join("player");
         let current: Option<PlayerScript> = load_json(&dir.join("current.json"));
         Resolver {
+            downloads: crate::downloads::Downloads::new(&paths.data),
             api,
             solver,
             dir,

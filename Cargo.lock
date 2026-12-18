@@ -238,7 +238,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "auris"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "auris-core",
  "auris-player",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "auris-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fastrand",
  "reqwest",
@@ -276,7 +276,7 @@ dependencies = [
 
 [[package]]
 name = "auris-player"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "auris-core",
  "gstreamer",

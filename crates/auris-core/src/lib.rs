@@ -1,3 +1,4 @@
+pub mod downloads;
 pub mod error;
 pub mod innertube;
 pub mod model;

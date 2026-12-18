@@ -533,7 +533,7 @@ export function settings(category = "general", signal: AbortSignal) {
       break;
     case "about":
       pane.append(
-        h("h3", { text: "Auris" }),
+        h("h3", { text: "Auris 0.2.0" }),
         h("p", { text: "Personal music player for Linux · WebKitGTK and GStreamer" }),
         h("small", { text: "Inter © The Inter Project Authors · SIL Open Font License 1.1" }),
       );

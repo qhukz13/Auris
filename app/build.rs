@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "queue_jump", "queue_remove", "queue_move",
     "rate_song", "rate_playlist", "library_toggle",
     "playlist_add", "playlist_remove", "playlist_create", "playlist_delete",
+    "downloads", "download_track", "remove_download",
     "ui_ready",
 ];
 

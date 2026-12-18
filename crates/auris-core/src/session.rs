@@ -53,6 +53,14 @@ impl Session {
         REQUIRED.iter().all(|n| self.cookies.get(*n).is_some_and(|v| !v.is_empty()))
     }
 
+    /// Local namespace only. Never expose a cookie or its hash over IPC.
+    pub(crate) fn download_scope(&self) -> String {
+        let mut digest = Sha1::new();
+        digest.update(b"auris-offline-v1");
+        digest.update(self.cookies["SAPISID"].as_bytes());
+        format!("{:x}", digest.finalize())
+    }
+
     pub fn cookie_header(&self) -> String {
         self.cookies.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("; ")
     }

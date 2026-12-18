@@ -35,6 +35,9 @@
     "allow-playlist-remove",
     "allow-playlist-create",
     "allow-playlist-delete",
+    "allow-downloads",
+    "allow-download-track",
+    "allow-remove-download",
     "allow-ui-ready"
   ]
 }
