@@ -85,7 +85,7 @@ To launch Auris from your desktop's application menu, follow the [per-user insta
 
 - Some tracks have only plain lyrics or no lyrics. Gapless playback and a detached Mini Player are unavailable. Some sorting and bulk actions apply only to loaded tracks.
 - Preferences, pins and shortcuts are shared by accounts using the same desktop profile.
-- The earlier Refined build used **245 MB** median process-tree memory during playback with the window open. Median cold startup to the first populated Home section was **3.46 seconds**. Both exceed the project's goals of 200 MB and two seconds. Results vary with hardware and network response time.
+- Version 0.2.0 measured **242.1 MB** median process-tree PSS during playback with the window open and **3.49 seconds** median cold startup to populated Home on the test laptop. Both exceed the project's goals of 200 MB and two seconds. Results vary with hardware and network response time.
 
 ## Development
 

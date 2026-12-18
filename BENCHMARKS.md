@@ -150,3 +150,18 @@ change).
   It would take a patched wry. Expected gain: the ~55 MB browsing growth, not the idle floor.
 - **Smaller network buffers.** GStreamer's queues hold ~6.5 MB while playing. Cutting them saves
   ~1 MB and makes playback less tolerant of network drops.
+
+## Auris 0.2.0 desktop release
+
+Void Linux, optimized x86-64 build. Isolated signed-in profiles using bench/run.py, null audio sink, play reports disabled. Five warm starts and three cold starts. Two minutes of main-window playback, followed by five minutes of navigation.
+
+| Metric | Measurement |
+| --- | ---: |
+| Warm / cold populated Home median | 2594 / 3485 ms |
+| Warm / cold idle PSS median | 202.5 / 215.0 MB |
+| First audio | 4479 ms |
+| Main playback median PSS / CPU | 242.1 MB / 6.5% |
+| Navigation median PSS / CPU | 267.8 MB / 10.2% |
+| Navigation first / last / peak PSS | 259.9 / 278.7 / 294.5 MB |
+
+Navigation ended above the starting measurement. The second-half slope was +24 MB/h over a short interval. This run cannot establish long-term stability. Playback memory and cold startup remain above target. These measurements cover the online player. Offline playback was separately checked using an isolated temporary download, a fresh process, blocked network requests and a null sink.
